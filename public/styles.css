@@ -115,10 +115,11 @@ form.panel{display:grid;gap:20px;max-width:760px}
 .rader li>div:first-child{flex:1 1 300px}.rader small{color:var(--mjuk);font-size:.95rem;display:block}
 .verktyg{display:flex;flex-wrap:wrap;gap:4px;border:2px solid #7d868a;border-bottom:0;border-radius:6px 6px 0 0;padding:6px;background:var(--grus);margin-top:6px}
 .verktyg button{font:inherit;font-size:.95rem;font-weight:600;min-height:44px;padding:8px 12px 5px;border:0;border-radius:4px;background:none;color:inherit;cursor:pointer}
-.verktyg button:hover{background:#fff}
+.verktyg button:hover{background:#fff}.verktyg button[aria-pressed=true]{background:var(--asfalt);color:#fff}
+.verktyg{position:sticky;top:0;z-index:2}.sidhuvud.rubrik{align-items:center;margin-bottom:0}
 .lankrad{display:flex;flex-wrap:wrap;gap:8px;width:100%;padding:6px}.lankrad input{flex:1 1 200px;width:auto;margin:0}
 .redigera{border:2px solid #7d868a;border-radius:0 0 6px 6px;min-height:300px;padding:16px;margin:0;background:#fff}
-.redigera:empty::before{content:'Skriv inlägget här';color:var(--mjuk)}
+.redigera:empty::before{content:'Skriv nyheten här';color:var(--mjuk)}
 
 .botten{background:var(--asfalt);color:#fff;padding-block:44px}.botten a{color:#fff}
 .botten .bredd{display:grid;grid-template-columns:2fr 1fr 1fr;gap:28px 40px}.botten h2{font-size:1.1rem;margin-bottom:8px}
