@@ -1,0 +1,72 @@
+// Datalagret: samma funktioner mot Supabase (skarpt) och mot minnet (demo).
+{
+  const laddaSkript = src => new Promise((ok, fel) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = ok; s.onerror = () => fel(new Error('Kunde inte ladda ' + src));
+    document.head.append(s);
+  });
+  const sortera = (t, rader) => [...rader].sort((a, b) =>
+    t === 'personer' ? a.ordning - b.ordning : b.datum.localeCompare(a.datum) || (b.skapad || '').localeCompare(a.skapad || ''));
+
+  const skarpt = async ({ supabaseUrl, supabaseKey }) => {
+    await laddaSkript('vendor/supabase.js');
+    const sb = supabase.createClient(supabaseUrl, supabaseKey);
+    const ok = ({ data, error }) => { if (error) throw error; return data; };
+    let inloggad = (await sb.auth.getSession()).data.session?.user ?? null;
+    sb.auth.onAuthStateChange((_h, s) => { inloggad = s?.user ?? null; });
+    return {
+      demo: false,
+      anvandare: () => inloggad && { epost: inloggad.email },
+      loggaIn: async (email, password) => { inloggad = ok(await sb.auth.signInWithPassword({ email, password })).user; },
+      loggaUt: async () => { await sb.auth.signOut(); inloggad = null; },
+      bytLosenord: async password => { ok(await sb.auth.updateUser({ password })); },
+      lista: async t => sortera(t, ok(await sb.from(t).select('*'))),
+      spara: async (t, rad) => {
+        const { id, ...falt } = rad;
+        return ok(id ? await sb.from(t).update(falt).eq('id', id).select().single()
+                     : await sb.from(t).insert(falt).select().single());
+      },
+      taBort: async (t, id) => {
+        const bort = ok(await sb.from(t).delete().eq('id', id).select('id'));
+        if (!bort.length) throw new Error('Behörighet saknas');
+      },
+      laddaUpp: async (hink, fil, andelse) => {
+        const sokvag = `${new Date().getFullYear()}/${crypto.randomUUID()}.${andelse}`;
+        ok(await sb.storage.from(hink).upload(sokvag, fil, { contentType: fil.type, cacheControl: '31536000' }));
+        return { sokvag, url: sb.storage.from(hink).getPublicUrl(sokvag).data.publicUrl };
+      },
+      taBortFil: async (hink, sokvag) => { ok(await sb.storage.from(hink).remove([sokvag])); },
+      filadress: (hink, sokvag) => sb.storage.from(hink).getPublicUrl(sokvag).data.publicUrl,
+    };
+  };
+
+  const demo = async () => {
+    await laddaSkript('demo.js');
+    const id = () => 'd' + Math.random().toString(36).slice(2);
+    const db = { dokument: [
+      { titel: 'Kallelse till årsstämma 2022 med bilagor', kategori: 'Årsmöte', datum: '2022-06-19', filnamn: 'Kallelse.pdf', storlek: 0, sokvag: 'https://www.ashorn.se/wp-content/uploads/2022/06/Kallese-till-Arsstamma-2022-med-bilagor.pdf' },
+      { titel: 'Årsstämma 2 juli 2022 (rättad)', kategori: 'Årsmöte', datum: '2022-06-19', filnamn: 'Arsstamma.pdf', storlek: 0, sokvag: 'https://www.ashorn.se/wp-content/uploads/2022/06/Arsstamma-220702-Rattad.pdf' },
+      { titel: 'Intresseanmälan till 80-årsfesten', kategori: 'Övrigt', datum: '2022-05-09', filnamn: 'Intresseanmalan.pdf', storlek: 0, sokvag: 'https://www.ashorn.se/wp-content/uploads/2022/05/Intresseanmalan-till-Ashorn-Samfallighets-80-arsfest-2.pdf' },
+    ], ...structuredClone(window.DEMO) };
+    for (const t in db) db[t].forEach(r => { r.id = id(); });
+    let inne = false;
+    const somData = fil => new Promise((ok, fel) => { const l = new FileReader(); l.onload = () => ok(l.result); l.onerror = fel; l.readAsDataURL(fil); });
+    return {
+      demo: true,
+      anvandare: () => inne ? { epost: 'henrik@ashorn.se' } : null,
+      loggaIn: async () => { inne = true; },
+      loggaUt: async () => { inne = false; },
+      bytLosenord: async () => {},
+      lista: async t => sortera(t, db[t]).filter(r => inne || r.publicerad !== false).map(r => ({ ...r })),
+      spara: async (t, rad) => {
+        if (rad.id) { const r = db[t].find(x => x.id === rad.id); return { ...Object.assign(r, rad) }; }
+        const r = { ...rad, id: id(), skapad: new Date().toISOString() }; db[t].push(r); return { ...r };
+      },
+      taBort: async (t, i) => { db[t] = db[t].filter(r => r.id !== i); },
+      laddaUpp: async (_h, fil) => { const url = await somData(fil); return { sokvag: url, url }; },
+      taBortFil: async () => {},
+      filadress: (_h, sokvag) => sokvag,
+    };
+  };
+  window.oppnaData = () => window.CONFIG?.supabaseUrl ? skarpt(window.CONFIG) : demo();
+}

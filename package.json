@@ -1,0 +1,13 @@
+{
+  "name": "ashorn",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "seed": "node scripts/bygg-innehall.mjs",
+    "test": "node scripts/testa-databas.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "*",
+    "marked": "^14.1.4"
+  }
+}

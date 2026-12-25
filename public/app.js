@@ -1,0 +1,308 @@
+{
+  const $ = (s, r = document) => r.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const KATEGORIER = ['Information', 'Viktbegränsning', 'Vägarbete', 'Årsmöte', 'Regler och ansvar', 'Historia'];
+  const DOKTYPER = ['Årsmöte', 'Stadgar', 'Blanketter', 'Ekonomi', 'Karta och väg', 'Övrigt'];
+  const GRUPPER = ['Styrelse', 'Valberedning', 'Revisorer'];
+  const FILTYPER = { pdf: 'application/pdf', doc: 'application/msword', xls: 'application/vnd.ms-excel',
+    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png' };
+  const main = $('#innehall');
+  let api, osparat = false, varnad = false;
+
+  /* Adresser: /nyheter/titel skarpt, #nyheter-titel i förhandsvisningen */
+  const lank = vag => window.LIVE ? vag : '#' + (vag.slice(1).replace('/', '-') || 'start');
+  const nuvarande = () => {
+    if (window.LIVE) {
+      const v = decodeURI(location.pathname).replace(/\/+$/, '') || '/';
+      const gammal = v.match(/^\/\d{4}\/\d\d\/\d\d\/(.+)$/);
+      if (gammal) return '/nyheter/' + gammal[1];
+      return { '/blog': '/nyheter', '/nedladdningar': '/dokument', '/wp-login.php': '/logga-in' }[v] || v;
+    }
+    const h = location.hash.slice(1);
+    if (!h || h === 'start') return '/';
+    const m = h.match(/^(nyheter|redigera)-(.+)$/);
+    return m ? `/${m[1]}/${m[2]}` : '/' + h;
+  };
+  const ga = vag => { if (window.LIVE) { history.pushState(null, '', vag); visa(); } else if (location.hash === lank(vag)) visa(); else location.hash = lank(vag); };
+
+  const fil = u => window.LIVE ? u : u.replace(/^\/img\//, 'img/');
+  const dag = d => new Date(d + 'T12:00').toLocaleDateString('sv-SE', { day: 'numeric', month: 'long', year: 'numeric' });
+  const idag = () => new Date().toLocaleDateString('sv-SE');
+  const storlek = b => b > 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : b ? Math.max(1, Math.round(b / 1024)) + ' kB' : '';
+  const tel = t => 'tel:' + t.replace(/[^\d+]/g, '');
+  const slugga = t => t.toLowerCase().replace(/[åä]/g, 'a').replace(/ö/g, 'o').normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 90) || 'inlagg';
+  const besked = t => { const b = $('#besked'); b.textContent = t; clearTimeout(besked.t); besked.t = setTimeout(() => { b.textContent = ''; }, 5000); };
+  const felText = e => {
+    const m = String(e?.message || e);
+    if (/Invalid login/i.test(m)) return 'Fel e-postadress eller lösenord.';
+    if (/row-level|Behörighet|single JSON|permission/i.test(m)) return 'Ditt konto får inte ändra här. Logga in med din adress @ashorn.se.';
+    if (/fetch|network/i.test(m)) return 'Ingen kontakt med servern. Kontrollera uppkopplingen och försök igen.';
+    if (/exceeded|too large/i.test(m)) return 'Filen är för stor.';
+    return 'Det gick inte att spara. ' + m;
+  };
+
+  const TAGGAR = ['p', 'br', 'strong', 'b', 'em', 'i', 'u', 'h2', 'h3', 'ul', 'ol', 'li', 'a', 'img', 'blockquote', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'div'];
+  DOMPurify.addHook('afterSanitizeAttributes', n => {
+    if (n.nodeName === 'A' && /^https?:/.test(n.getAttribute('href') || '')) { n.target = '_blank'; n.rel = 'noopener'; }
+    if (n.nodeName === 'IMG') {
+      const s = n.getAttribute('src') || '';
+      const egen = window.CONFIG?.supabaseUrl && s.startsWith(window.CONFIG.supabaseUrl + '/storage/');
+      if (!/^\/?img\/|^data:image\/(jpeg|png|webp);/.test(s) && !egen) n.remove();
+      else { n.setAttribute('src', fil(s)); n.setAttribute('loading', 'lazy'); }
+    }
+  });
+  const ren = html => DOMPurify.sanitize(html, { ALLOWED_TAGS: TAGGAR, ALLOWED_ATTR: ['href', 'src', 'alt', 'target', 'rel'] });
+  const somText = html => { const d = new DOMParser().parseFromString(html.replace(/<(br|\/p|\/li|\/h\d)[^>]*>/g, ' $&'), 'text/html'); return d.body.textContent.replace(/\s+/g, ' ').trim(); };
+  const utdrag = (html, n = 190) => { const t = somText(html); return t.length > n ? t.slice(0, t.lastIndexOf(' ', n)) + ' …' : t; };
+
+  const skylt = k => `<span class="skylt ${{ 'Viktbegränsning': 'varning', 'Vägarbete': 'varning', 'Regler och ansvar': 'regler', Historia: 'historia' }[k] || ''}">${esc(k)}</span>`;
+  const nyhetsrad = p => `<li><time datetime="${esc(p.datum)}">${dag(p.datum)}</time><div><h3><a href="${lank('/nyheter/' + p.slug)}" data-lank>${esc(p.titel)}</a></h3><p>${esc(utdrag(p.innehall))}</p></div><div>${p.publicerad ? skylt(p.kategori) : '<span class="skylt utkast">Utkast</span>'}</div></li>`;
+  const filrad = d => `<li><a href="${esc(api.filadress('dokument', d.sokvag))}" target="_blank" rel="noopener"><i>${esc(d.filnamn.split('.').pop().toUpperCase())}</i><b>${esc(d.titel)}</b><span>${dag(d.datum)}${d.storlek ? ', ' + storlek(d.storlek) : ''}</span></a></li>`;
+  const kontakt = p => (p.telefon ? `<a href="${tel(p.telefon)}">${esc(p.telefon)}</a><br>` : '') + (p.epost ? `<a href="mailto:${esc(p.epost)}">${esc(p.epost)}</a>` : '');
+  const initialer = n => n.split(/\s+/).map(d => d[0]).join('').slice(0, 2);
+  const bild = p => p.bild ? `<img src="${esc(fil(p.bild))}" alt="${esc(p.namn)}" loading="lazy">` : `<span aria-hidden="true">${esc(initialer(p.namn))}</span>`;
+  const styrelsen = folk => `<ul class="folk">${folk.filter(p => p.grupp === 'Styrelse').map(p => `<li><div class="bild">${bild(p)}</div><h3>${esc(p.namn)}</h3><p class="roll">${esc(p.roll)}</p><p>${kontakt(p)}</p></li>`).join('')}</ul>`;
+  const ovriga = folk => `<div class="ovriga">${GRUPPER.slice(1).map(g => `<div><h2>${g}</h2>${folk.filter(p => p.grupp === g).map(p => `<p><strong>${esc(p.namn)}</strong><br>${kontakt(p)}</p>`).join('')}</div>`).join('')}
+    <div><h2>Snöröjning på egen tomt</h2><p><strong>Dandemar Mark &amp; Schakt AB</strong><br><a href="tel:0706194308">070-619 43 08</a></p><p>Ring dem om du vill beställa snöröjning hemma hos dig. Gäller det vår gemensamma väg kontaktar du vägchefen eller styrelsen.</p></div></div>`;
+
+  const skog = () => {
+    let s = 11; const slump = () => (s = s * 16807 % 2147483647) / 2147483647;
+    const rad = (n, bas, min, max, farg) => Array.from({ length: n }, (_, i) => {
+      const x = (i + slump() * .8) * 1600 / n, h = min + slump() * (max - min), b = h * .23, y = bas + slump() * 8;
+      return `<path fill="${farg}" d="M${x} ${y - h}l${b * .5} ${h * .36}h${-b * .2}l${b * .45} ${h * .3}h${-b * .22}l${b * .47} ${h * .34}h${-b * 2}l${b * .47} ${-h * .34}h${-b * .22}l${b * .45} ${-h * .3}h${-b * .2}z"/>`;
+    }).join('');
+    return `<svg class="skog" viewBox="0 0 1600 210" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path fill="#a9c5d0" d="M0 112h1600v98H0z"/><path fill="#8fb0b4" d="M0 116c180-34 330-22 520-6s300-26 520-20 330 22 560 0v60H0z"/>${rad(44, 172, 44, 92, '#5f8a80')}${rad(30, 194, 50, 130, '#1f4a3a')}<path fill="#fff" d="M0 188c260-16 480 6 800-2s560-8 800 2v22H0z"/></svg>`;
+  };
+
+  const BRA = [
+    ['872', 'Bygga nytt eller köra tungt', 'Regler, slitageersättning och hur du söker dispens när vägen har viktbegränsning.'],
+    ['ashornsvagens-drift', 'Häckar, utfarter och parkering', 'Växtlighet ska bort minst 2 meter från vägkanten. Mötesplatser är inte till för parkering.'],
+    ['angaende-trad-i-vagens-narhet', 'Träd som fallit eller riskerar att falla', 'Vem som röjer, vem som betalar och vem du ringer.'],
+    ['vad-ar-vagomrade-och-vem-ansvarar', 'Vad som räknas som vägområde', 'Skisser över röjning, fri höjd och sikt i korsningar.'],
+  ];
+
+  const sidor = {
+    '/': async () => {
+      const [ny, dok, folk] = await Promise.all([api.lista('inlagg'), api.lista('dokument'), api.lista('personer')]);
+      const ute = ny.filter(p => p.publicerad), forst = ute.find(p => p.fast) || ute[0];
+      const bra = BRA.filter(b => ute.some(p => p.slug === b[0]));
+      return ['', `<section class="scen">${skog()}<div class="bredd">
+        <div class="tavla"><div class="platta"><div class="ram"><b>Åshornsvägen</b><dl><div><dt>Viksnäs</dt><dd>5,2 km</dd></div><div><dt>Hållsnäs</dt><dd>6,5 km</dd></div></dl></div></div></div>
+        <div class="valkommen"><h1>Välkommen till Åshorns Samfällighet</h1><p>Vi sköter den enskilda vägen från Tureholm till Hållsnäs. Föreningen bildades 1942 och hade 153 medlemmar i maj 2025.</p></div>
+      </div></section>
+      ${forst ? `<div class="vagen"><div class="bredd"><a href="${lank('/nyheter/' + forst.slug)}" data-lank>${skylt(forst.kategori)}<strong>${esc(forst.titel)}</strong><time datetime="${esc(forst.datum)}">${dag(forst.datum)}</time></a></div></div>` : ''}
+      <section class="del"><div class="bredd"><div class="rubrik"><h2>Senaste nytt</h2><a href="${lank('/nyheter')}" data-lank>Alla nyheter</a></div><ul class="nyheter">${ute.filter(p => p !== forst).slice(0, 5).map(nyhetsrad).join('')}</ul></div></section>
+      ${bra.length ? `<section class="del bla"><div class="bredd"><h2>Bra att veta för dig längs vägen</h2><div class="bra">${bra.map(b => `<a href="${lank('/nyheter/' + b[0])}" data-lank><h3>${b[1]}</h3><p>${b[2]}</p></a>`).join('')}</div></div></section>` : ''}
+      ${dok.length ? `<section class="del"><div class="bredd"><div class="rubrik"><h2>Dokument</h2><a href="${lank('/dokument')}" data-lank>Alla dokument</a></div><ul class="filer">${dok.slice(0, 4).map(filrad).join('')}</ul></div></section>` : ''}
+      <section class="del gra"><div class="bredd"><div class="rubrik"><h2>Styrelsen</h2><a href="${lank('/fortroendevalda')}" data-lank>Alla förtroendevalda</a></div>${styrelsen(folk)}</div></section>`];
+    },
+    '/nyheter': async () => {
+      const alla = await api.lista('inlagg');
+      const rita = () => {
+        const s = $('#sok').value.trim().toLowerCase(), k = $('#kat').value;
+        const urval = alla.filter(p => (!k || p.kategori === k) && (!s || (p.titel + ' ' + somText(p.innehall)).toLowerCase().includes(s)));
+        const ar = [...new Set(urval.map(p => p.datum.slice(0, 4)))];
+        $('#arkiv').innerHTML = ar.map(a => `<h2>${esc(a)}</h2><ul class="nyheter">${urval.filter(p => p.datum.startsWith(a)).map(nyhetsrad).join('')}</ul>`).join('') || '<p class="tomt">Inga inlägg matchar. Prova ett annat ord eller välj alla ämnen.</p>';
+      };
+      return ['Nyheter', `<div class="bredd"><div class="sidhuvud"><h1>Nyheter</h1></div><div class="filter"><label>Sök<input id="sok" type="search"></label><label>Ämne<select id="kat"><option value="">Alla ämnen</option>${KATEGORIER.map(k => `<option>${k}</option>`).join('')}</select></label></div><div class="arkiv" id="arkiv" style="padding-bottom:72px"></div></div>`,
+        () => { rita(); $('#sok').oninput = rita; $('#kat').onchange = rita; }];
+    },
+    '/dokument': async () => {
+      const alla = await api.lista('dokument');
+      return ['Dokument', `<div class="bredd" style="padding-bottom:88px"><div class="sidhuvud"><h1>Dokument</h1><p>Protokoll, stadgar och blanketter att läsa eller ladda ner.</p>${api.anvandare() ? `<p><a class="knapp gul" href="${lank('/nytt-dokument')}" data-lank>Ladda upp dokument</a></p>` : ''}</div><div class="arkiv">${DOKTYPER.filter(k => alla.some(d => d.kategori === k)).map(k => `<h2>${k}</h2><ul class="filer">${alla.filter(d => d.kategori === k).map(filrad).join('')}</ul>`).join('') || '<p class="tomt">Här finns inga dokument än. Mejla <a href="mailto:info@ashorn.se">info@ashorn.se</a> om du söker något särskilt.</p>'}</div></div>`];
+    },
+    '/fortroendevalda': async () => {
+      const folk = await api.lista('personer');
+      return ['Förtroendevalda', `<div class="bredd" style="padding-bottom:88px"><div class="sidhuvud"><h1>Förtroendevalda</h1><p>Kontaktuppgifter till styrelse, valberedning och revisorer. Allmänna frågor går till <a href="mailto:info@ashorn.se">info@ashorn.se</a>.</p></div>${styrelsen(folk)}${ovriga(folk)}</div>`];
+    },
+    '/logga-in': async () => {
+      if (api.anvandare()) { ga('/redigera'); return null; }
+      return ['Logga in', `<div class="bredd"><div class="sidhuvud"><h1>Logga in</h1><p>${api.demo ? 'I förhandsvisningen behövs inget lösenord. Tryck på knappen för att prova som styrelsen.' : 'För styrelsen. Logga in för att skriva inlägg och ladda upp dokument.'}</p></div><form class="panel smal" id="inlogg" style="padding-bottom:88px">${api.demo ? '' : '<label>E-postadress<input id="epost" type="email" autocomplete="username" required></label><label>Lösenord<input id="losen" type="password" autocomplete="current-password" required></label>'}<p class="fel" role="alert"></p><div><button class="knapp gul">${api.demo ? 'Prova som styrelsen' : 'Logga in'}</button></div></form></div>`,
+        () => formular('#inlogg', async () => { await api.loggaIn($('#epost')?.value.trim(), $('#losen')?.value); ga('/redigera'); })];
+    },
+    '/redigera': () => admin('Inlägg', async () => {
+      const alla = await api.lista('inlagg');
+      return [`<a class="knapp gul" href="${lank('/nytt-inlagg')}" data-lank>Skriv nytt inlägg</a><ul class="rader">${alla.map(p => `<li><div><strong>${esc(p.titel)}</strong><small>${dag(p.datum)}, ${esc(p.kategori)}${p.publicerad ? '' : ', utkast'}${p.fast ? ', visas överst' : ''}</small></div><div class="knappar"><a class="knapp liten" href="${lank('/redigera/' + p.slug)}" data-lank>Ändra</a>${bortknapp(p.id)}</div></li>`).join('')}</ul>`,
+        () => bortknappar(async id => { await api.taBort('inlagg', id); besked('Inlägget är borttaget.'); })];
+    }),
+    '/redigera-dokument': () => admin('Dokument', async () => {
+      const alla = await api.lista('dokument');
+      return [`<a class="knapp gul" href="${lank('/nytt-dokument')}" data-lank>Ladda upp dokument</a><ul class="rader">${alla.map(d => `<li><div><strong>${esc(d.titel)}</strong><small>${dag(d.datum)}, ${esc(d.kategori)}, ${esc(d.filnamn)}</small></div><div class="knappar">${bortknapp(d.id)}</div></li>`).join('') || '<li>Inga dokument än.</li>'}</ul>`,
+        () => bortknappar(async id => { const d = alla.find(x => x.id === id); await api.taBort('dokument', id); await api.taBortFil('dokument', d.sokvag); besked('Dokumentet är borttaget.'); })];
+    }),
+    '/redigera-fortroendevalda': () => admin('Förtroendevalda', async () => {
+      const alla = await api.lista('personer');
+      return [`<button class="knapp gul" id="nyperson">Lägg till person</button><div id="personform"></div><ul class="rader">${alla.map(p => `<li><div><strong>${esc(p.namn)}</strong><small>${esc(p.roll)}</small></div><div class="knappar"><button class="knapp liten" data-andra="${esc(p.id)}">Ändra</button>${bortknapp(p.id)}</div></li>`).join('')}</ul>`, () => {
+        $('#nyperson').onclick = () => personform({ grupp: 'Styrelse', ordning: Math.max(0, ...alla.map(p => p.ordning)) + 10 });
+        main.querySelectorAll('[data-andra]').forEach(b => { b.onclick = () => personform(alla.find(p => p.id === b.dataset.andra)); });
+        bortknappar(async id => { await api.taBort('personer', id); besked('Personen är borttagen.'); });
+      }];
+    }),
+    '/konto': () => admin('Konto', async () => [`<p style="margin-bottom:20px">Inloggad som ${esc(api.anvandare().epost)}.</p><form class="panel smal" id="byt"><label>Nytt lösenord<input id="nytt" type="password" autocomplete="new-password" minlength="10" required></label><p class="hjalp">Minst 10 tecken.</p><p class="fel" role="alert"></p><div class="knappar"><button class="knapp gul">Byt lösenord</button><button type="button" class="knapp" id="ut">Logga ut</button></div></form>`, () => {
+      formular('#byt', async () => { await api.bytLosenord($('#nytt').value); $('#byt').reset(); osparat = false; besked('Lösenordet är bytt.'); });
+      $('#ut').onclick = async () => { osparat = false; await api.loggaUt(); besked('Du är utloggad.'); ga('/'); };
+    }]),
+    '/nytt-inlagg': () => admin('Inlägg', () => inlaggsform({ titel: '', kategori: 'Information', innehall: '', datum: idag(), publicerad: true, fast: false })),
+    '/nytt-dokument': () => admin('Dokument', async () => [`<h2 style="margin-bottom:20px">Ladda upp dokument</h2><form class="panel" id="dokform">
+      <label>Fil<input id="dokfil" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png" required></label><p class="hjalp">PDF, Word, Excel eller bild, högst 25 MB. Dokumentet blir synligt för alla som besöker sidan.</p>
+      <label>Titel<input id="doktitel" maxlength="200" required></label>
+      <div class="par"><label>Typ<select id="doktyp">${val(DOKTYPER, 'Årsmöte')}</select></label><label>Datum<input id="dokdatum" type="date" value="${idag()}" required></label></div>
+      <p class="fel" role="alert"></p><div class="knappar"><button class="knapp gul">Ladda upp</button><a class="knapp" href="${lank('/redigera-dokument')}" data-lank>Avbryt</a></div></form>`, () => {
+      $('#dokfil').onchange = e => { const f = e.target.files[0]; if (f && !$('#doktitel').value) $('#doktitel').value = f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '); };
+      formular('#dokform', async () => {
+        const f = $('#dokfil').files[0], a = f.name.split('.').pop().toLowerCase();
+        if (!FILTYPER[a]) return 'Filtypen går inte att ladda upp. Spara om den som PDF och försök igen.';
+        if (f.size > 26214400) return 'Filen är större än 25 MB. Spara en mindre version och försök igen.';
+        const { sokvag } = await api.laddaUpp('dokument', new File([f], 'fil.' + a, { type: FILTYPER[a] }), a);
+        try {
+          await api.spara('dokument', { titel: $('#doktitel').value.trim(), kategori: $('#doktyp').value, datum: $('#dokdatum').value, sokvag, filnamn: f.name, storlek: f.size });
+        } catch (e) { await api.taBortFil('dokument', sokvag).catch(() => {}); throw e; }
+        osparat = false; besked('Dokumentet är uppladdat.'); ga('/dokument');
+      });
+    }]),
+  };
+
+  const val = (lista, nu) => lista.map(k => `<option${k === nu ? ' selected' : ''}>${k}</option>`).join('');
+  const bortknapp = id => `<button class="knapp liten fara" data-bort="${esc(id)}">Ta bort</button>`;
+  const bortknappar = gor => main.querySelectorAll('[data-bort]').forEach(b => { b.onclick = async () => {
+    if (!b.classList.contains('saker')) { b.classList.add('saker'); b.textContent = 'Ja, ta bort'; setTimeout(() => { b.classList.remove('saker'); b.textContent = 'Ta bort'; }, 4000); return; }
+    b.disabled = true;
+    try { await gor(b.dataset.bort); visa(true); } catch (e) { b.disabled = false; besked(felText(e)); }
+  }; });
+  const formular = (sel, gor) => {
+    const f = $(sel), fel = $('.fel', f);
+    f.addEventListener('input', () => { osparat = true; varnad = false; });
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const knappar = f.querySelectorAll('button'); knappar.forEach(k => { k.disabled = true; }); fel.textContent = '';
+      if (sel === '#inlogg') osparat = false;
+      try { const m = await gor(e.submitter); if (m) fel.textContent = m; } catch (x) { console.error(x); fel.textContent = felText(x); }
+      knappar.forEach(k => { k.disabled = false; });
+    };
+  };
+
+  /* Krymper bilder i webbläsaren så att mobilfoton inte blir tunga */
+  const krymp = async (f, max = 1600) => {
+    const b = await createImageBitmap(f), k = Math.min(1, max / Math.max(b.width, b.height));
+    const c = Object.assign(document.createElement('canvas'), { width: Math.round(b.width * k), height: Math.round(b.height * k) });
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, 0, 0, c.width, c.height);
+    return new File([await new Promise(r => c.toBlob(r, 'image/jpeg', .86))], 'bild.jpg', { type: 'image/jpeg' });
+  };
+
+  const personform = p => {
+    osparat = false;
+    $('#personform').innerHTML = `<form class="panel" id="pform" style="margin-top:28px"><h2>${p.id ? 'Ändra ' + esc(p.namn) : 'Ny person'}</h2>
+      <div class="par"><label>Namn<input id="pnamn" value="${esc(p.namn)}" maxlength="120" required></label><label>Uppdrag<input id="proll" value="${esc(p.roll)}" placeholder="Till exempel Ledamot"></label>
+      <label>Telefon<input id="ptel" type="tel" value="${esc(p.telefon)}"></label><label>E-post<input id="pepost" type="email" value="${esc(p.epost)}"></label>
+      <label>Grupp<select id="pgrupp">${val(GRUPPER, p.grupp)}</select></label><label>Plats i listan<input id="pordning" type="number" value="${esc(p.ordning)}" required></label></div>
+      <label>${p.bild ? 'Byt bild' : 'Bild'}<input id="pbild" type="file" accept="image/*"></label>
+      <p class="fel" role="alert"></p><div class="knappar"><button class="knapp gul">Spara</button><button type="button" class="knapp" id="pavbryt">Avbryt</button></div></form>`;
+    $('#pavbryt').onclick = () => { osparat = false; $('#personform').innerHTML = ''; };
+    formular('#pform', async () => {
+      const f = $('#pbild').files[0];
+      const url = f ? (await api.laddaUpp('bilder', await krymp(f, 800), 'jpg')).url : p.bild || '';
+      await api.spara('personer', { ...(p.id && { id: p.id }), namn: $('#pnamn').value.trim(), roll: $('#proll').value.trim(), telefon: $('#ptel').value.trim(), epost: $('#pepost').value.trim(), grupp: $('#pgrupp').value, ordning: +$('#pordning').value, bild: url });
+      osparat = false; besked('Uppgifterna är sparade.'); visa(true);
+    });
+    $('#pnamn').focus(); $('#personform').scrollIntoView({ block: 'start' });
+  };
+
+  const inlaggsform = async p => [`<h2 style="margin-bottom:20px">${p.id ? 'Ändra inlägg' : 'Nytt inlägg'}</h2><form class="panel" id="inform">
+    <label>Rubrik<input id="titel" value="${esc(p.titel)}" maxlength="200" required></label>
+    <div class="par"><label>Ämne<select id="kategori">${val(KATEGORIER, p.kategori)}</select></label><label>Datum<input id="datum" type="date" value="${esc(p.datum)}" required></label></div>
+    <div><label id="textetikett">Text</label><div class="verktyg" role="group" aria-label="Formatera texten">
+      <button type="button" data-kom="bold"><b>Fet</b></button><button type="button" data-kom="italic"><i>Kursiv</i></button><button type="button" data-kom="h2">Rubrik</button><button type="button" data-kom="insertUnorderedList">Punktlista</button><button type="button" data-kom="lank">Länk</button><button type="button" data-kom="bild">Bild</button>
+      <div class="lankrad" hidden><input id="lankadress" aria-label="Länkadress" placeholder="https://"><button type="button" class="knapp liten" id="lankok">Lägg in länk</button></div>
+      <input type="file" id="bildfil" accept="image/*" hidden></div>
+      <div class="redigera text" id="text" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="textetikett">${ren(p.innehall)}</div></div>
+    <label class="kryss"><input type="checkbox" id="fast"${p.fast ? ' checked' : ''}>Visa överst på startsidan</label>
+    <p class="fel" role="alert"></p><div class="knappar"><button class="knapp gul" value="publicera">${p.id && p.publicerad ? 'Spara ändringar' : 'Publicera'}</button><button class="knapp" value="utkast">${p.id && p.publicerad ? 'Avpublicera' : 'Spara utkast'}</button><a class="knapp" href="${lank('/redigera')}" data-lank>Avbryt</a></div></form>`, () => {
+    const t = $('#text'); let omrade = null;
+    const minns = () => { const s = getSelection(); if (s.rangeCount && t.contains(s.anchorNode)) omrade = s.getRangeAt(0).cloneRange(); };
+    const tillbaka = () => { t.focus(); const s = getSelection(); if (omrade) { s.removeAllRanges(); s.addRange(omrade); } else { s.selectAllChildren(t); s.collapseToEnd(); } };
+    const kor = (k, v) => { document.execCommand(k, false, v); osparat = true; minns(); };
+    document.execCommand('defaultParagraphSeparator', false, 'p');
+    t.addEventListener('keyup', minns); t.addEventListener('mouseup', minns); t.addEventListener('blur', minns);
+    t.addEventListener('paste', e => { e.preventDefault(); const h = e.clipboardData.getData('text/html'), x = e.clipboardData.getData('text/plain');
+      kor('insertHTML', h ? DOMPurify.sanitize(h, { ALLOWED_TAGS: TAGGAR.filter(g => g !== 'img' && g !== 'div'), ALLOWED_ATTR: ['href'] }) : esc(x).split(/\n{2,}/).map(s => x.includes('\n\n') ? `<p>${s.replace(/\n/g, '<br>')}</p>` : s.replace(/\n/g, '<br>')).join('')); });
+    main.querySelectorAll('[data-kom]').forEach(b => { b.onmousedown = e => e.preventDefault(); b.onclick = () => {
+      const k = b.dataset.kom;
+      if (k === 'bild') { minns(); $('#bildfil').click(); }
+      else if (k === 'lank') { minns(); const r = $('.lankrad'); r.hidden = !r.hidden; if (!r.hidden) $('#lankadress').focus(); }
+      else { tillbaka(); if (k === 'h2') kor('formatBlock', document.queryCommandValue('formatBlock') === 'h2' ? 'p' : 'h2'); else kor(k); }
+    }; });
+    const laggLank = () => {
+      let u = $('#lankadress').value.trim(); if (!u) return;
+      if (/^[^\s@/]+@[^\s@/]+$/.test(u)) u = 'mailto:' + u; else if (!/^(https?:|mailto:|tel:|\/)/.test(u)) u = 'https://' + u;
+      tillbaka(); if (getSelection().isCollapsed) kor('insertHTML', `<a href="${esc(u)}">${esc(u.replace(/^mailto:/, ''))}</a>`); else kor('createLink', u);
+      $('#lankadress').value = ''; $('.lankrad').hidden = true;
+    };
+    $('#lankok').onclick = laggLank; $('#lankadress').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); laggLank(); } };
+    $('#bildfil').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; besked('Laddar upp bilden.');
+      try { const { url } = await api.laddaUpp('bilder', await krymp(f), 'jpg'); tillbaka(); kor('insertHTML', `<p><img src="${esc(url)}" alt=""></p><p><br></p>`); besked('Bilden är inlagd.'); }
+      catch (x) { console.error(x); besked(x.name === 'InvalidStateError' ? 'Bilden går inte att läsa. Spara den som JPG och försök igen.' : felText(x)); } };
+    formular('#inform', async knapp => {
+      const innehall = ren(t.innerHTML).replaceAll('src="img/', 'src="/img/').replace(/<p>\s*<\/p>/g, '');
+      if (!somText(innehall) && !/<img/.test(innehall)) return 'Skriv en text innan du sparar.';
+      let slug = p.slug;
+      if (!slug) { const tagna = new Set((await api.lista('inlagg')).map(x => x.slug)), bas = slugga($('#titel').value); slug = bas; for (let i = 2; tagna.has(slug); i++) slug = bas + '-' + i; }
+      const publicerad = knapp?.value !== 'utkast';
+      await api.spara('inlagg', { ...(p.id && { id: p.id }), slug, titel: $('#titel').value.trim(), kategori: $('#kategori').value, datum: $('#datum').value, innehall, publicerad, fast: $('#fast').checked });
+      osparat = false; besked(publicerad ? 'Inlägget är publicerat.' : 'Utkastet är sparat. Bara inloggade ser det.'); ga(publicerad ? '/nyheter/' + slug : '/redigera');
+    });
+  }];
+
+  const admin = async (flik, bygg) => {
+    if (!api.anvandare()) { ga('/logga-in'); return null; }
+    const [html, efter] = await bygg();
+    const flikar = [['Inlägg', '/redigera'], ['Dokument', '/redigera-dokument'], ['Förtroendevalda', '/redigera-fortroendevalda'], ['Konto', '/konto']];
+    return ['Redigera', `<div class="bredd" style="padding-bottom:88px"><div class="sidhuvud"><h1>Redigera sidan</h1></div><nav class="flikar" aria-label="Redigera">${flikar.map(([n, v]) => `<a href="${lank(v)}" data-lank${n === flik ? ' aria-current="page"' : ''}>${n}</a>`).join('')}</nav>${html}</div>`, efter];
+  };
+  const saknas = () => ['Sidan finns inte', `<div class="bredd"><div class="sidhuvud"><h1>Sidan finns inte</h1><p>Den kan ha flyttats eller tagits bort. <a href="${lank('/nyheter')}" data-lank>Sök bland nyheterna</a> eller <a href="${lank('/')}" data-lank>gå till startsidan</a>.</p></div></div>`];
+  const artikel = async slug => {
+    const p = (await api.lista('inlagg')).find(x => x.slug === slug);
+    if (!p) return saknas();
+    return [p.titel, `<article class="bredd artikel"><a href="${lank('/nyheter')}" data-lank>Alla nyheter</a><div class="meta">${skylt(p.kategori)}${p.publicerad ? '' : '<span class="skylt utkast">Utkast</span>'}<time datetime="${esc(p.datum)}">${dag(p.datum)}</time>${api.anvandare() ? `<a href="${lank('/redigera/' + p.slug)}" data-lank>Ändra inlägget</a>` : ''}</div><h1>${esc(p.titel)}</h1><div class="text">${ren(p.innehall)}</div></article>`];
+  };
+
+  const ramen = vag => {
+    const punkter = [['Nyheter', '/nyheter'], ['Dokument', '/dokument'], ['Förtroendevalda', '/fortroendevalda'], api.anvandare() ? ['Redigera', '/redigera'] : ['Logga in', '/logga-in']];
+    const har = v => vag === v || vag.startsWith(v + '/') || (v === '/redigera' && /^\/(redigera|nytt|konto)/.test(vag));
+    $('#meny').innerHTML = punkter.map(([n, v]) => `<a href="${lank(v)}" data-lank${har(v) ? ' aria-current="page"' : ''}>${n}</a>`).join('');
+    $('.namn').href = lank('/');
+    $('#fot').innerHTML = `<div><h2>Åshorns Samfällighetsförening</h2><p>Förvaltar Åshornsvägen, Trosa Tureholm ga:24.</p></div><div><h2>Kontakt</h2><p><a href="mailto:info@ashorn.se">info@ashorn.se</a></p></div><ul>${punkter.map(([n, v]) => `<li><a href="${lank(v)}" data-lank>${n}</a></li>`).join('')}</ul>`;
+  };
+  let omgang = 0;
+  const visa = async (stanna = false) => {
+    const min = ++omgang, vag = nuvarande(); osparat = varnad = false;
+    let ut;
+    try {
+      const m = vag.match(/^\/(nyheter|redigera)\/(.+)$/);
+      if (m && m[1] === 'nyheter') ut = await artikel(m[2]);
+      else if (m) { ut = await admin('Inlägg', async () => { const p = (await api.lista('inlagg')).find(x => x.slug === m[2]); return p ? inlaggsform(p) : ['<p class="tomt">Inlägget finns inte längre.</p>']; }); }
+      else ut = sidor[vag] ? await sidor[vag]() : saknas();
+    } catch (e) { console.error(e); ut = ['Fel', '<div class="bredd"><div class="sidhuvud"><h1>Sidan kunde inte laddas</h1><p>Kontrollera uppkopplingen och ladda om sidan.</p></div></div>']; }
+    if (!ut || min !== omgang) return;
+    const [titel, html, efter] = ut;
+    document.title = titel ? titel + ' | Åshorns Samfällighetsförening' : 'Åshorns Samfällighetsförening';
+    main.innerHTML = html; ramen(vag); efter?.();
+    if (stanna !== true) { scrollTo(0, 0); if (visa.klar) main.focus({ preventScroll: true }); }
+    visa.klar = true;
+  };
+
+  document.addEventListener('click', e => {
+    if (e.target.closest('[data-hoppa]')) { e.preventDefault(); main.focus(); return; }
+    const a = e.target.closest('a[data-lank]');
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+    if (osparat && !varnad) { e.preventDefault(); varnad = true; besked('Du har ändringar som inte är sparade. Klicka igen för att lämna sidan.'); return; }
+    if (window.LIVE) { e.preventDefault(); ga(a.getAttribute('href')); }
+  });
+  addEventListener('beforeunload', e => { if (osparat) e.preventDefault(); });
+  addEventListener(window.LIVE ? 'popstate' : 'hashchange', () => visa());
+  (async () => {
+    try { api = await window.oppnaData(); } catch (e) { console.error(e); main.innerHTML = '<div class="bredd sidhuvud"><h1>Sidan kunde inte laddas</h1><p>Kontrollera uppkopplingen och ladda om sidan.</p></div>'; return; }
+    if (api.demo) { const d = $('#demo'); d.hidden = false; d.textContent = 'Förhandsvisning av nya ashorn.se. Det du ändrar här försvinner när sidan laddas om.'; }
+    visa();
+  })();
+}

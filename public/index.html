@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<title>Åshorns Samfällighetsförening</title>
+<meta name="claude:search" content="Webbplats för Åshorns Samfällighetsförening som sköter Åshornsvägen utanför Trosa. Visar nyheter om vägen, dokument och kontaktuppgifter till styrelsen. Inloggade kan skriva inlägg och ladda upp dokument. Gul avståndsskylt i vinterlandskap.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Nyheter, dokument och kontaktuppgifter för Åshornsvägen, den enskilda vägen mellan Tureholm och Hållsnäs.">
+<meta name="theme-color" content="#2b2d30">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232b2d30'/%3E%3Crect x='2.5' y='2.5' width='27' height='27' rx='4' fill='%23ffcb05'/%3E%3Cpath d='M13 27 15 6h2l2 21z' fill='%232b2d30'/%3E%3C/svg%3E">
+<script>
+// Sidor som /nyheter/titel behöver absoluta sökvägar. Förhandsvisningen ligger i en undermapp.
+window.LIVE = /(^|\.)(ashorn\.se|workers\.dev|pages\.dev)$|^localhost$/.test(location.hostname);
+if (window.LIVE) document.write('<base href="/">');
+</script>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="hoppa" href="#innehall" data-hoppa>Hoppa till innehåll</a>
+<div id="demo" class="demo" hidden></div>
+<header class="topp">
+  <div class="bredd">
+    <a class="namn" href="/" data-lank>Åshorns Samfällighetsförening</a>
+    <nav aria-label="Huvudmeny" id="meny"></nav>
+  </div>
+</header>
+<main id="innehall" tabindex="-1"><p class="bredd laddar">Laddar sidan.</p></main>
+<footer class="botten"><div class="bredd" id="fot"></div></footer>
+<div id="besked" role="status" aria-live="polite"></div>
+<script src="config.js"></script>
+<script src="vendor/purify.min.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
