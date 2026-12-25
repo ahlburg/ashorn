@@ -21,6 +21,7 @@
     }
     const h = location.hash.slice(1);
     if (!h || h === 'start') return '/';
+    if (sidor['/' + h]) return '/' + h;
     const m = h.match(/^(nyheter|redigera)-(.+)$/);
     return m ? `/${m[1]}/${m[2]}` : '/' + h;
   };
