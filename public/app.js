@@ -115,8 +115,22 @@
   const kontaktfalt = krav => `<div class="par"><label>Namn<input id="fnamn" autocomplete="name" maxlength="120"${krav}></label><label>Telefon<input id="ftel" type="tel" autocomplete="tel" maxlength="40"${krav}></label></div><label>E-post<input id="fepost" type="email" autocomplete="email" maxlength="160"${krav}></label><label class="falla" aria-hidden="true">Webbplats<input id="fwebb" tabindex="-1" autocomplete="off"></label>`;
   const kontaktdata = () => ({ namn: $('#fnamn').value.trim(), telefon: $('#ftel').value.trim(), epost: $('#fepost').value.trim(), webbplats: $('#fwebb').value });
   const integritet = '<p class="hjalp">Uppgifterna sparas för att hantera ärendet och syns bara för styrelsen.</p>';
+  /* Cloudflare Turnstile laddas bara på formulärsidorna */
+  const robotkoll = '<div id="robot"></div>';
+  let robot = null, robotskript = null;
+  const startaRobotkoll = async () => {
+    const nyckel = window.CONFIG?.turnstileKey, ruta = $('#robot'); robot = null;
+    if (!nyckel || !window.LIVE) return;
+    try {
+      robotskript ??= new Promise((ok, fel) => { const s = document.createElement('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; s.onload = ok; s.onerror = fel; document.head.append(s); });
+      await robotskript;
+      if (ruta.isConnected) robot = window.turnstile.render(ruta, { sitekey: nyckel, language: 'sv', theme: 'light', size: 'flexible', 'response-field': false });
+    } catch (e) { console.error(e); robotskript = null; ruta.innerHTML = '<p class="fel">Kontrollen mot robotar kunde inte laddas. Stäng av eventuell annonsblockerare och ladda om sidan.</p>'; }
+  };
   const skickaArende = async (data, bilder, rubrik, text) => {
-    let nr; try { nr = await api.skicka(data, bilder); } catch (e) { console.error(e); return e.visa || 'Det gick inte att skicka. Kontrollera uppkopplingen och försök igen.'; }
+    const kod = robot && window.turnstile.getResponse(robot);
+    if (window.LIVE && window.CONFIG?.turnstileKey && !kod) return 'Vänta tills kontrollen ovanför knappen är klar och försök igen.';
+    let nr; try { nr = await api.skicka({ ...data, ...(kod && { turnstile: kod }) }, bilder); } catch (e) { console.error(e); if (robot) window.turnstile.reset(robot); return e.visa || 'Det gick inte att skicka. Kontrollera uppkopplingen och försök igen.'; }
     osparat = false;
     main.innerHTML = `<div class="bredd"><div class="sidhuvud"><h1>${rubrik}</h1><p>Ditt ärende har nummer <strong>${esc(nr)}</strong>. ${text}</p><p><a class="knapp" href="${lank('/')}" data-lank>Till startsidan</a></p></div></div>`;
     scrollTo(0, 0); main.focus({ preventScroll: true }); return '';
@@ -177,8 +191,8 @@
         <label>Beskriv felet<textarea id="fbeskr" rows="5" maxlength="3000" required></textarea></label>
         <div><label>Bilder, högst 3<input id="fbild" type="file" accept="image/*" multiple></label></div>
         <h2>Kontaktuppgifter</h2><p class="hjalp">Frivilligt, men bra om vi behöver fråga något.</p>${kontaktfalt('')}${integritet}
-        <p class="fel" role="alert"></p><div><button class="knapp gul">Skicka anmälan</button></div></form></div>`, () => {
-        let position = null;
+        ${robotkoll}<p class="fel" role="alert"></p><div><button class="knapp gul">Skicka anmälan</button></div></form></div>`, () => {
+        let position = null; startaRobotkoll();
         $('#hamta').onclick = () => {
           if (position) { position = null; $('#posinfo').textContent = ''; $('#hamta').textContent = 'Använd min position'; return; }
           $('#posinfo').textContent = 'Hämtar positionen.';
@@ -202,8 +216,8 @@
       <h2>Sökande</h2>${kontaktfalt(' required')}
       <label class="kryss"><input type="checkbox" id="dkost" required>Jag står för kostnaden för skador på vägen som transporterna orsakar och rapporterar dem direkt.</label>
       <label class="kryss"><input type="checkbox" id="dbeh" required>Jag äger fastigheten eller har fullmakt från ägaren.</label>
-      <p class="hjalp">Vägen besiktigas före och efter dispenstiden.</p>${integritet}<p class="fel" role="alert"></p><div><button class="knapp gul">Skicka ansökan</button></div></form></div>`, () => {
-      const lista = $('#transporter');
+      <p class="hjalp">Vägen besiktigas före och efter dispenstiden.</p>${integritet}${robotkoll}<p class="fel" role="alert"></p><div><button class="knapp gul">Skicka ansökan</button></div></form></div>`, () => {
+      const lista = $('#transporter'); startaRobotkoll();
       const rakna = () => { const alla = lista.querySelectorAll('[data-transport]'); alla.forEach((f, i) => { $('legend', f).textContent = 'Transport ' + (i + 1); $('[data-taborttransport]', f).hidden = alla.length === 1; }); $('#fler').hidden = alla.length >= 10; };
       $('#fler').onclick = () => { lista.insertAdjacentHTML('beforeend', transportrad()); rakna(); $('input', lista.lastElementChild).focus(); };
       lista.onclick = e => { const b = e.target.closest('[data-taborttransport]'); if (b) { b.closest('fieldset').remove(); rakna(); } };

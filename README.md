@@ -19,3 +19,5 @@ Bara konton med en bekräftad adress `@ashorn.se` kan skriva. Skapa konton i Sup
 
 ## Ärenden
 Felanmälan och dispens tas emot av funktionen `skicka-arende`, som granskar, spärrar massutskick och sparar i tabellen `arenden`. Mejl till styrelsen skickas via Resend när hemligheterna `RESEND_API_KEY` och `MEJL_FRAN` finns i Supabase. Mottagarna står överst i funktionen.
+
+Formulären skyddas av Cloudflare Turnstile. Den publika nyckeln ligger i `public/config.js` (`turnstileKey`), den hemliga i Supabase (`TURNSTILE_SECRET`). Sätt den publika först.

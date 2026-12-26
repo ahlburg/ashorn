@@ -66,6 +66,20 @@ const granska = (d: any) => {
   throw new Fel("Okänt ärende.");
 };
 
+// Cloudflare Turnstile. Krävs så snart TURNSTILE_SECRET är satt.
+const arManniska = async (kod: unknown, ip: string) => {
+  const hemlig = Deno.env.get("TURNSTILE_SECRET");
+  if (!hemlig) return;
+  const nekad = new Fel("Kontrollen att du är en människa gick inte igenom. Försök igen.");
+  if (typeof kod !== "string" || !kod || kod.length > 2048) throw nekad;
+  const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ secret: hemlig, response: kod, remoteip: ip }),
+  });
+  const s = await r.json();
+  if (!s.success) { console.warn("Turnstile nekade", s["error-codes"]); throw nekad; }
+};
+
 const mejla = async (a: ReturnType<typeof granska>, nummer: number, bilder: number) => {
   const nyckel = Deno.env.get("RESEND_API_KEY"), fran = Deno.env.get("MEJL_FRAN");
   if (!nyckel || !fran) return;
@@ -100,6 +114,8 @@ Deno.serve(async (req) => {
     const d = JSON.parse(String(form.get("data") ?? "{}"));
     if (d.webbplats) return svar(200, { nummer: 0 }); // dold ruta som bara robotar fyller i
     const arende = granska(d);
+    const ip = (req.headers.get("x-forwarded-for") ?? "okand").split(",")[0].trim();
+    await arManniska(d.turnstile, ip);
     const filer: Uint8Array[] = [];
     for (const f of form.getAll("bild").slice(0, 3)) {
       if (!(f instanceof File) || f.size > 4_000_000) throw new Fel("En bild är för stor.");
@@ -109,7 +125,6 @@ Deno.serve(async (req) => {
     }
     const hemlig = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const sb = createClient(Deno.env.get("SUPABASE_URL")!, hemlig, { auth: { persistSession: false } });
-    const ip = (req.headers.get("x-forwarded-for") ?? "okand").split(",")[0].trim();
     const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(hemlig + ip)));
     const avsandare = [...hash.slice(0, 16)].map((x) => x.toString(16).padStart(2, "0")).join("");
     const bilder = filer.map(() => `${new Date().getFullYear()}/${crypto.randomUUID()}.jpg`);
