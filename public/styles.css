@@ -31,7 +31,7 @@ main:focus{outline:0}
 .scen{position:relative;background:var(--himmel);overflow:hidden}
 .scen .skog{position:absolute;inset:auto 0 0;width:100%;height:210px}
 .scen .bredd{position:relative;display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:56px;align-items:start;padding-top:52px;min-height:500px}
-.tavla{position:relative;margin-bottom:0}
+.tavla{position:relative;padding-bottom:150px}
 .tavla .platta{position:relative;z-index:1;background:var(--gul);border-radius:18px;padding:9px}
 .tavla .ram{border:5px solid var(--asfalt);border-radius:11px;padding:24px 30px 16px}
 .tavla b{display:block;font-weight:800;font-size:clamp(2rem,5.4vw,4.1rem);line-height:1;letter-spacing:-.02em;margin-bottom:16px}
@@ -42,7 +42,8 @@ main:focus{outline:0}
 .valkommen h1{font-size:clamp(1.9rem,3.5vw,2.75rem);margin-bottom:16px}
 .valkommen p{max-width:36ch}
 .valkommen{padding-bottom:150px}.valkommen .knappar{margin-top:20px}
-.vagstatus{background:#fff;border-radius:10px;padding:16px 18px 12px;margin-top:20px}.vagstatus>p{margin-top:8px}
+/* Tilläggsskylt på samma stolpar */
+.vagstatus{position:relative;z-index:1;width:76%;margin:14px auto 0;background:#fff;border:4px solid var(--asfalt);border-radius:12px;padding:14px 18px 10px}.vagstatus>p{margin-top:8px}
 .lage{display:flex;align-items:center;gap:14px}.lage+.lage{margin-top:12px}.lage strong{font-size:1.2rem;line-height:1.2;display:block}.lage p{line-height:1.4}
 .marke{width:60px;height:60px;flex:none}.marke text{font-family:inherit}
 .vagen{position:relative;background:var(--asfalt);color:#fff}
@@ -160,6 +161,7 @@ form.panel{display:grid;gap:20px;max-width:760px}
  .del{padding-block:52px}
  .topp nav{gap:0 18px}.topp nav a,.topp nav button{font-size:.97rem}
  .tavla .ram{padding:18px 18px 10px}
+ .vagstatus{width:100%;padding:12px 14px 8px}.lage strong{font-size:1.1rem}
  .splash{width:100px;height:100px;margin-block:-20px 4px}.splash b{font-size:1rem}.vagen a{gap:14px}
  .nyheter li{grid-template-columns:minmax(0,1fr)}.nyheter .skylt{justify-self:start}
  .filer a{grid-template-columns:48px minmax(0,1fr)}.filer a span{grid-column:2}
