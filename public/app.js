@@ -55,6 +55,14 @@
   });
   const ren = html => DOMPurify.sanitize(html, { ALLOWED_TAGS: TAGGAR, ALLOWED_ATTR: ['href', 'src', 'alt', 'target', 'rel'] });
   const somText = html => { const d = new DOMParser().parseFromString(html.replace(/<(br|\/p|\/li|\/h\d)[^>]*>/g, ' $&'), 'text/html'); return d.body.textContent.replace(/\s+/g, ' ').trim(); };
+  /* Lägger lös text i egna stycken så att avstånden blir jämna */
+  const stycka = html => {
+    const d = new DOMParser().parseFromString(html, 'text/html').body, BLOCK = /^(P|H2|H3|UL|OL|BLOCKQUOTE|TABLE|DIV)$/;
+    let p = null;
+    [...d.childNodes].forEach(n => { if (BLOCK.test(n.nodeName)) { p = null; return; } if (!p) { p = document.createElement('p'); n.before(p); } p.append(n); });
+    d.querySelectorAll('p').forEach(x => { if (!x.textContent.trim() && !x.querySelector('img')) x.remove(); });
+    return d.innerHTML;
+  };
   const utdrag = (html, n = 190) => { const t = somText(html); return t.length > n ? t.slice(0, t.lastIndexOf(' ', n)) + ' …' : t; };
 
   const skylt = k => `<span class="skylt ${{ 'Viktbegränsning': 'varning', 'Vägarbete': 'varning', 'Regler och ansvar': 'regler', Historia: 'historia' }[k] || ''}">${esc(k)}</span>`;
@@ -127,7 +135,12 @@
     '/redigera': () => admin('Nyheter', async () => {
       const alla = await api.lista('inlagg');
       return [`<a class="knapp gul" href="${lank('/nytt-inlagg')}" data-lank>Skriv nyhet</a><ul class="rader">${alla.map(p => `<li><div><strong>${esc(p.titel)}</strong><small>${dag(p.datum)}, ${esc(p.kategori)}${p.publicerad ? '' : ', utkast'}${p.fast ? ', visas överst' : ''}</small></div><div class="knappar"><a class="knapp liten" href="${lank('/redigera/' + p.slug)}" data-lank>Ändra</a>${bortknapp(p.id)}</div></li>`).join('')}</ul>`,
-        () => bortknappar(async id => { await api.taBort('inlagg', id); besked('Nyheten är borttagen.'); })];
+        () => bortknappar(async id => {
+          const bilder = p => [...p.innehall.matchAll(/\/public\/bilder\/([\w/.-]+)/g)].map(m => m[1]);
+          const kvar = new Set(alla.filter(p => p.id !== id).flatMap(bilder)), bort = bilder(alla.find(p => p.id === id)).filter(b => !kvar.has(b));
+          await api.taBort('inlagg', id);
+          for (const b of bort) await api.taBortFil('bilder', b).catch(e => console.error(e));
+          besked('Nyheten är borttagen.'); })];
     }),
     '/redigera-dokument': () => admin('Dokument', async () => {
       const alla = await api.lista('dokument');
@@ -253,7 +266,7 @@
       try { const { url } = await api.laddaUpp('bilder', await krymp(f), 'jpg'); tillbaka(); kor('insertHTML', `<p><img src="${esc(url)}" alt="${esc($('#bildtext').value.trim())}"></p><p><br></p>`); $('#bildtext').value = ''; $('#bildrad').hidden = true; besked('Bilden är inlagd.'); }
       catch (x) { console.error(x); besked(x.name === 'InvalidStateError' ? 'Bilden går inte att läsa. Spara den som JPG och försök igen.' : felText(x)); } };
     formular('#inform', async knapp => {
-      const innehall = ren(t.innerHTML).replaceAll('src="img/', 'src="/img/').replace(/<p>\s*<\/p>/g, '');
+      const innehall = stycka(ren(t.innerHTML)).replaceAll('src="img/', 'src="/img/');
       if (!somText(innehall) && !/<img/.test(innehall)) return 'Skriv en text innan du sparar.';
       let slug = p.slug;
       if (!slug) { const tagna = new Set((await api.lista('inlagg')).map(x => x.slug)), bas = slugga($('#titel').value); slug = bas; for (let i = 2; tagna.has(slug); i++) slug = bas + '-' + i; }
@@ -273,7 +286,7 @@
   const artikel = async slug => {
     const p = (await api.lista('inlagg')).find(x => x.slug === slug);
     if (!p) return saknas();
-    return [p.titel, `<article class="bredd artikel"><a href="${lank('/nyheter')}" data-lank>Alla nyheter</a><div class="meta">${skylt(p.kategori)}${p.publicerad ? '' : '<span class="skylt utkast">Utkast</span>'}<time datetime="${esc(p.datum)}">${dag(p.datum)}</time>${api.anvandare() ? `<a href="${lank('/redigera/' + p.slug)}" data-lank>Ändra nyheten</a>` : ''}</div><h1>${esc(p.titel)}</h1><div class="text">${ren(p.innehall)}</div></article>`];
+    return [p.titel, `<article class="bredd artikel"><a href="${lank('/nyheter')}" data-lank>Alla nyheter</a><div class="meta">${skylt(p.kategori)}${p.publicerad ? '' : '<span class="skylt utkast">Utkast</span>'}<time datetime="${esc(p.datum)}">${dag(p.datum)}</time>${api.anvandare() ? `<a href="${lank('/redigera/' + p.slug)}" data-lank>Ändra nyheten</a>` : ''}</div><h1>${esc(p.titel)}</h1><div class="text">${stycka(ren(p.innehall))}</div></article>`];
   };
 
   const ramen = vag => {
