@@ -92,7 +92,7 @@
       const bra = BRA.filter(b => ute.some(p => p.slug === b[0]));
       return ['', `<section class="scen">${skog()}<div class="bredd">
         <div class="tavla"><div class="platta"><div class="ram"><b>Åshornsvägen</b><dl><div><dt>Viksnäs</dt><dd>5,2 km</dd></div><div><dt>Hållsnäs</dt><dd>6,5 km</dd></div></dl></div></div></div>
-        <div class="valkommen"><h1>Välkommen till Åshorns Samfällighet</h1><p>Vi sköter den enskilda vägen från Tureholm till Hållsnäs. Föreningen bildades 1942 och hade 153 medlemmar i maj 2025.</p></div>
+        <div class="valkommen"><h1>Välkommen till Åshorns Samfällighet</h1><p>Vi sköter den enskilda vägen från Tureholm till Hållsnäs. Föreningen bildades 1942 och hade 153 medlemmar i december 2026.</p></div>
       </div></section>
       ${forst ? `<div class="vagen"><div class="bredd"><a href="${lank('/nyheter/' + forst.slug)}" data-lank>${skylt(forst.kategori)}<strong>${esc(forst.titel)}</strong><time datetime="${esc(forst.datum)}">${dag(forst.datum)}</time></a></div></div>` : ''}
       <section class="del"><div class="bredd"><div class="rubrik"><h2>Senaste nytt</h2><div class="knappar">${skrivknapp()}<a href="${lank('/nyheter')}" data-lank>Alla nyheter</a></div></div><ul class="nyheter">${ute.filter(p => p !== forst).slice(0, 5).map(nyhetsrad).join('')}</ul></div></section>
