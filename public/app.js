@@ -117,6 +117,7 @@
   const kartfilter = alla => { const T = window.KARTA.TYPER; return `<div class="kartval" role="group" aria-label="Visa på kartan">${Object.keys(T).filter(t => alla.some(p => p.typ === t)).map(t => `<label class="kryss"><input type="checkbox" value="${t}"${dolda.has(t) ? '' : ' checked'}>${kartikon(t)}${T[t][1]} (${alla.filter(p => p.typ === t).length})${t === 'trad' ? ', visas bara för styrelsen' : ''}</label>`).join('')}</div>`; };
   const trumtext = p => [p.skick && 'Skick: ' + window.KARTA.SKICK[p.skick][0].toLowerCase(), p.ny_datum && 'Ny ' + dag(p.ny_datum)].filter(Boolean);
   const aktuell = p => p.typ !== 'arbete' || !p.slutdatum || p.slutdatum >= idag();
+  const pagar = p => p.typ === 'arbete' && aktuell(p) && !(p.startdatum > idag());
   const planerat = p => p.typ === 'arbete' && p.startdatum > idag();
   const period = p => p.startdatum && p.slutdatum ? `${dag(p.startdatum)} till ${dag(p.slutdatum)}` : p.startdatum ? `Från ${dag(p.startdatum)}` : p.slutdatum ? `Till ${dag(p.slutdatum)}` : 'Tills vidare';
   /* En plats blir en nål, och vid sträckor även en linje längs vägen */
@@ -141,11 +142,18 @@
     navigator.geolocation.getCurrentPosition(p => { if (!info.isConnected) return; info.textContent = `Positionen är hämtad, med cirka ${Math.round(p.coords.accuracy)} meters noggrannhet.`; klar({ lat: +p.coords.latitude.toFixed(6), lon: +p.coords.longitude.toFixed(6) }); },
       () => { info.textContent = 'Positionen gick inte att hämta. Tillåt platstjänster för sidan och försök igen.'; }, { enableHighAccuracy: true, timeout: 12000 });
   };
-  const statusskylt = v => {
+  /* Länkar från vägstatusen: vald nyhet, annars pågående arbeten på kartan (deras nyhet om den finns) */
+  const statuslankar = (v, nyheter, punkter) => {
+    const vald = v.nyhet_id && nyheter.find(n => n.id === v.nyhet_id && n.publicerad);
+    if (vald) return [['/nyheter/' + vald.slug, vald.titel]];
+    if (!v.begransningar.includes('arbete')) return [];
+    return punkter.filter(pagar).slice(0, 3).map(a => { const n = nyheter.find(x => x.arbete_id === a.id && x.publicerad); return n ? ['/nyheter/' + n.slug, n.titel] : ['/karta/' + a.id, (a.namn || 'Vägarbetet') + ' på kartan']; });
+  };
+  const statusskylt = (v, nyheter, punkter) => {
     if (!v?.uppdaterad) return '';
     const b = v.begransningar, tid = new Date(v.uppdaterad).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' });
     const rader = b.length ? b.map(k => `<div class="lage">${marke(k)}<div><strong>${BEGRANSNINGAR[k][0]}</strong><p>${BEGRANSNINGAR[k][1]}</p></div></div>`).join('') : `<div class="lage">${marke('fri')}<div><strong>Inga begränsningar</strong><p>Vägen är öppen som vanligt.</p></div></div>`;
-    return `<section class="vagstatus" aria-label="Läget på vägen">${rader}${v.text ? `<p>${esc(v.text)}</p>` : ''}<p class="hjalp">Uppdaterat ${tid}</p></section>`;
+    return `<section class="vagstatus" aria-label="Läget på vägen">${rader}${v.text ? `<p>${esc(v.text)}</p>` : ''}${statuslankar(v, nyheter, punkter).map(([l, t]) => `<p>Läs mer: <a href="${lank(l)}" data-lank>${esc(t)}</a></p>`).join('')}<p class="hjalp">Uppdaterat ${tid}</p></section>`;
   };
   const vagchef = async () => (await api.lista('personer')).find(p => /vägchef/i.test(p.roll) && p.telefon);
   const ringrad = v => v ? `<p class="akut"><strong>Är det akut?</strong> Ring vägchefen ${esc(v.namn)}: <a href="${tel(v.telefon)}">${esc(v.telefon)}</a>. Vid fara för liv, ring 112.</p>` : '';
@@ -188,11 +196,11 @@
 
   const sidor = {
     '/': async () => {
-      const [ny, dok, folk, [lage]] = await Promise.all([api.lista('inlagg'), api.lista('dokument'), api.lista('personer'), api.lista('vagstatus').catch(() => [])]);
+      const [ny, dok, folk, [lage], punkter] = await Promise.all([api.lista('inlagg'), api.lista('dokument'), api.lista('personer'), api.lista('vagstatus').catch(() => []), api.lista('kartpunkter').catch(() => [])]);
       const ute = ny.filter(p => p.publicerad), forst = ute.find(p => p.fast) || ute[0];
       const bra = BRA.filter(b => ute.some(p => p.slug === b[0]));
       return ['', `<section class="scen">${skog()}<div class="bredd">
-        <div class="tavla"><div class="platta"><div class="ram"><b>Åshornsvägen</b><dl><div><dt>Viksnäs</dt><dd>5,2 km</dd></div><div><dt>Hållsnäs</dt><dd>6,5 km</dd></div></dl></div></div>${statusskylt(lage)}</div>
+        <div class="tavla"><div class="platta"><div class="ram"><b>Åshornsvägen</b><dl><div><dt>Viksnäs</dt><dd>5,2 km</dd></div><div><dt>Hållsnäs</dt><dd>6,5 km</dd></div></dl></div></div>${statusskylt(lage, ny, punkter)}</div>
         <div class="valkommen"><h1>Välkommen till Åshorns Samfällighet</h1><p>Vi sköter den enskilda vägen från Tureholm till Hållsnäs. Föreningen bildades 1942 och hade 153 medlemmar i december 2026.</p><div class="knappar"><a class="knapp" href="${lank('/anmal-fel')}" data-lank>Anmäl fel på vägen</a><a class="knapp" href="${lank('/dispens')}" data-lank>Ansök om dispens</a><a class="knapp" href="${lank('/karta')}" data-lank>Karta över vägen</a></div></div>
       </div></section>
       ${forst ? `<div class="vagen"><div class="bredd"><a href="${lank('/nyheter/' + forst.slug)}" data-lank><span class="splash"><svg viewBox="0 0 120 120" aria-hidden="true"><polygon points="60.0,1.0 69.4,12.9 82.6,5.5 86.7,20.1 101.7,18.3 99.9,33.3 114.5,37.4 107.1,50.6 119.0,60.0 107.1,69.4 114.5,82.6 99.9,86.7 101.7,101.7 86.7,99.9 82.6,114.5 69.4,107.1 60.0,119.0 50.6,107.1 37.4,114.5 33.3,99.9 18.3,101.7 20.1,86.7 5.5,82.6 12.9,69.4 1.0,60.0 12.9,50.6 5.5,37.4 20.1,33.3 18.3,18.3 33.3,20.1 37.4,5.5 50.6,12.9"/></svg><b>Senaste nytt!</b></span><span class="rad">${skylt(forst.kategori)}<strong>${esc(forst.titel)}</strong><time datetime="${esc(forst.datum)}">${dag(forst.datum)}</time></span></a></div></div>` : ''}
@@ -338,15 +346,19 @@
         transporter: [...lista.querySelectorAll('[data-transport]')].map(f => Object.fromEntries([...f.querySelectorAll('[data-f]')].map(i => [i.dataset.f, i.value.trim()]))), ...kontaktdata() }, [], 'Ansökan är skickad', 'Transporten får inte köra förrän styrelsen har godkänt den.'));
     }],
     '/vagstatus': () => admin('Vägstatus', async () => {
-      const [v] = await api.lista('vagstatus');
+      const [[v], inl] = await Promise.all([api.lista('vagstatus'), api.lista('inlagg')]);
+      const val20 = inl.filter((n, i) => n.publicerad && (i < 20 || n.id === v.nyhet_id));
       return [`<h2 style="margin-bottom:8px">Läget på vägen</h2><p style="margin-bottom:20px">Visas på startsidan. ${v.uppdaterad ? 'Senast ändrat ' + new Date(v.uppdaterad).toLocaleString('sv-SE', { dateStyle: 'long', timeStyle: 'short' }) + '.' : 'Syns inte för besökare förrän du sparar första gången.'}</p><form class="panel" id="vform">
         ${Object.entries(BEGRANSNINGAR).map(([k, [n]]) => `<label class="kryss val">${marke(k)}<input type="checkbox" name="b" value="${k}"${v.begransningar.includes(k) ? ' checked' : ''}>${n}</label>`).join('')}
         <p class="hjalp">Kryssa inte i något om vägen är öppen som vanligt. Då står det "Inga begränsningar".</p>
         <label>Mer information, frivilligt<input id="vtext" maxlength="300" value="${esc(v.text)}" placeholder="Till exempel Gäller från 27 mars tills vidare"></label>
-        <p class="fel" role="alert"></p><div><button class="knapp gul">Spara vägstatus</button></div></form>`, () => formular('#vform', async () => {
-        await api.spara('vagstatus', { id: v.id, begransningar: [...main.querySelectorAll('[name=b]:checked')].map(i => i.value), text: $('#vtext').value.trim(), uppdaterad: new Date().toISOString() });
+        <div><label>Länka till en nyhet, frivilligt<select id="vnyhet"><option value="">Ingen vald</option>${val20.map(n => `<option value="${esc(n.id)}"${n.id === v.nyhet_id ? ' selected' : ''}>${esc(n.titel)} (${dag(n.datum)})</option>`).join('')}</select></label><p class="hjalp" style="margin-top:8px">Väljer du ingen länkar skylten till de vägarbeten som pågår enligt kartan, om "Vägarbete pågår" är ikryssat.</p></div>
+        <p class="fel" role="alert"></p><div><button class="knapp gul">Spara vägstatus</button></div></form>`, () => {
+        main.querySelectorAll('[name=b]').forEach(i => { i.onchange = () => { if (!main.querySelector('[name=b]:checked')) $('#vnyhet').value = ''; }; });
+        formular('#vform', async () => {
+        await api.spara('vagstatus', { id: v.id, begransningar: [...main.querySelectorAll('[name=b]:checked')].map(i => i.value), text: $('#vtext').value.trim(), nyhet_id: $('#vnyhet').value || null, uppdaterad: new Date().toISOString() });
         osparat = false; besked('Vägstatusen är sparad.'); ga('/');
-      })];
+      }); }];
     }),
     '/arenden': () => admin('Ärenden', async () => {
       const alla = await api.lista('arenden'), datum = d => new Date(d).toLocaleString('sv-SE', { dateStyle: 'medium', timeStyle: 'short' });
