@@ -194,20 +194,20 @@ window.DEMO = {
   },
   {
    "grupp": "Styrelse",
-   "namn": "Eva Sundberg",
-   "roll": "Suppleant",
-   "telefon": "",
-   "epost": "eva@ashorn.se",
-   "bild": "/img/styrelsen/eva-sundberg.jpg",
-   "ordning": 50
-  },
-  {
-   "grupp": "Styrelse",
    "namn": "Yvonne Larsson",
    "roll": "Ledamot",
    "telefon": "",
    "epost": "yvonne@ashorn.se",
    "bild": "/img/styrelsen/yvonne-larsson.jpg",
+   "ordning": 50
+  },
+  {
+   "grupp": "Styrelse",
+   "namn": "Eva Sundberg",
+   "roll": "Suppleant",
+   "telefon": "",
+   "epost": "eva@ashorn.se",
+   "bild": "/img/styrelsen/eva-sundberg.jpg",
    "ordning": 60
   },
   {
