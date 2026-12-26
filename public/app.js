@@ -105,16 +105,17 @@
   const skrivknapp = () => api.anvandare() ? `<a class="knapp gul" href="${lank('/nytt-inlagg')}" data-lank>Skriv nyhet</a>` : '';
 
   const kartikon = (t, skick) => `<svg class="kartikon" viewBox="0 0 30 30" aria-hidden="true">${window.KARTA.bild(t, skick)}</svg>`;
-  /* Riskträd ligger i en egen tabell som bara styrelsen kan läsa */
-  const risktraden = async () => api.anvandare() ? (await api.lista('risktrad')).map(t => ({ ...t, typ: 'trad' })) : [];
+  /* Riskträd och vägskador ligger i en egen tabell som bara styrelsen kan läsa */
+  const intern = t => window.KARTA.INTERNA.includes(t);
+  const risktraden = async () => api.anvandare() ? api.lista('risktrad') : [];
   const tradtext = p => [p.agare && 'Fastighetsägare: ' + p.agare, p.informerad ? 'Informerad' + (p.informerad_datum ? ' ' + dag(p.informerad_datum) : '') : 'Fastighetsägaren är inte informerad'].filter(Boolean);
   const tradbilder = async (p, ruta) => {
     if (!p.bilder?.length) return;
-    try { ruta.innerHTML = (await api.hemligaBilder('risktrad', p.bilder)).map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Bild ${i + 1} på trädet"></a>`).join(''); } catch (e) { console.error(e); ruta.textContent = 'Bilderna kunde inte laddas.'; }
+    try { ruta.innerHTML = (await api.hemligaBilder('risktrad', p.bilder)).map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Bild ${i + 1}"></a>`).join(''); } catch (e) { console.error(e); ruta.textContent = 'Bilderna kunde inte laddas.'; }
   };
   /* Kryssrutor per typ. Valet ligger kvar när man sparar eller byter karta */
   const dolda = new Set();
-  const kartfilter = alla => { const T = window.KARTA.TYPER; return `<div class="kartval" role="group" aria-label="Visa på kartan">${Object.keys(T).filter(t => alla.some(p => p.typ === t)).map(t => `<label class="kryss"><input type="checkbox" value="${t}"${dolda.has(t) ? '' : ' checked'}>${kartikon(t)}${T[t][1]} (${alla.filter(p => p.typ === t).length})${t === 'trad' ? ', visas bara för styrelsen' : ''}</label>`).join('')}</div>`; };
+  const kartfilter = alla => { const T = window.KARTA.TYPER; return `<div class="kartval" role="group" aria-label="Visa på kartan">${Object.keys(T).filter(t => alla.some(p => p.typ === t)).map(t => `<label class="kryss"><input type="checkbox" value="${t}"${dolda.has(t) ? '' : ' checked'}>${kartikon(t)}${T[t][1]} (${alla.filter(p => p.typ === t).length})${intern(t) ? ', visas bara för styrelsen' : ''}</label>`).join('')}</div>`; };
   const trumtext = p => [p.skick && 'Skick: ' + window.KARTA.SKICK[p.skick][0].toLowerCase(), p.ny_datum && 'Ny ' + dag(p.ny_datum)].filter(Boolean);
   const aktuell = p => p.typ !== 'arbete' || !p.slutdatum || p.slutdatum >= idag();
   const pagar = p => p.typ === 'arbete' && aktuell(p) && !(p.startdatum > idag());
@@ -128,8 +129,8 @@
     if (klick) n.on('click', klick);
     else if (flytta) { n.on('dragend', () => flytta('start', n.getLatLng()));
       if (p.till_lat) { const s = L.marker([p.till_lat, p.till_lon], { icon: window.KARTA.ikon(p.typ), title: 'Slut på sträckan', alt: 'Slut på sträckan', draggable: true, zIndexOffset: 1000 }); s.on('dragend', () => flytta('slut', s.getLatLng())); ut.push(s); } }
-    else { n.bindPopup(`<strong>${esc(namn)}</strong>${p.namn || planerat(p) ? `<br>${planerat(p) ? 'Planerat vägarbete' : T[0]}` : ''}${p.typ === 'arbete' ? `<br>${esc(period(p))}` : ''}${(p.typ === 'trumma' ? trumtext(p) : p.typ === 'trad' ? tradtext(p) : []).map(t => '<br>' + esc(t)).join('')}<br>${window.KARTA.lage([p.lat, p.lon])}${p.beskrivning ? `<br>${esc(p.beskrivning).replace(/\n/g, '<br>')}` : ''}${p.nyhet ? `<br><a href="${lank('/nyheter/' + p.nyhet.slug)}" data-lank>Läs nyheten</a>` : ''}${p.typ === 'trad' ? '<div class="arendebilder popupbilder"></div>' : ''}`);
-      if (p.typ === 'trad') n.on('popupopen', async e => { await tradbilder(p, $('.popupbilder', e.popup.getElement())); if (p.bilder?.length && e.popup.isOpen()) { e.popup._updateLayout(); e.popup._updatePosition(); e.popup._adjustPan(); } }); }
+    else { n.bindPopup(`<strong>${esc(namn)}</strong>${p.namn || planerat(p) ? `<br>${planerat(p) ? 'Planerat vägarbete' : T[0]}` : ''}${p.typ === 'arbete' ? `<br>${esc(period(p))}` : ''}${(p.typ === 'trumma' ? trumtext(p) : p.typ === 'trad' ? tradtext(p) : []).map(t => '<br>' + esc(t)).join('')}<br>${window.KARTA.lage([p.lat, p.lon])}${p.beskrivning ? `<br>${esc(p.beskrivning).replace(/\n/g, '<br>')}` : ''}${p.nyhet ? `<br><a href="${lank('/nyheter/' + p.nyhet.slug)}" data-lank>Läs nyheten</a>` : ''}${intern(p.typ) ? '<div class="arendebilder popupbilder"></div>' : ''}`);
+      if (intern(p.typ)) n.on('popupopen', async e => { await tradbilder(p, $('.popupbilder', e.popup.getElement())); if (p.bilder?.length && e.popup.isOpen()) { e.popup._updateLayout(); e.popup._updatePosition(); e.popup._adjustPan(); } }); }
     return ut;
   };
   const medKarta = async (sel, gor) => {
@@ -246,7 +247,7 @@
       const alla = [...await api.lista('kartpunkter'), ...await risktraden()], T = window.KARTA.TYPER;
       return [`<p style="max-width:70ch;margin-bottom:16px">Klicka på kartan för att lägga till en plats, eller på en befintlig för att ändra den. Står du vid vägen kan du använda telefonens position.</p><div class="knappar" style="margin-bottom:12px"><button class="knapp gul" id="harjag">Lägg till där jag står</button><span class="hjalp" id="posinfo" role="status"></span></div>${kartfilter(alla)}<div class="karta" id="karta"></div><div id="kform"></div>
         <ul class="rader">${alla.map(p => `<li data-typ="${p.typ}"${dolda.has(p.typ) ? ' hidden' : ''}><div class="kartrad">${kartikon(p.typ, p.skick)}<div><strong>${esc(p.namn || T[p.typ][0])}</strong><small>${esc([window.KARTA.lage([p.lat, p.lon]), p.typ === 'arbete' ? period(p) + (aktuell(p) ? '' : ', avslutat och dolt för besökare') : '', ...(p.typ === 'trumma' ? trumtext(p) : p.typ === 'trad' ? tradtext(p) : [])].filter(Boolean).join(', '))}</small></div></div><div class="knappar"><button class="knapp liten" data-andra="${esc(p.id)}">Ändra</button>${bortknapp(p.id)}</div></li>`).join('') || '<li>Inga platser än.</li>'}</ul>`, () => {
-        bortknappar(async id => { const p = alla.find(x => x.id === id), trad = p.typ === 'trad'; await api.taBort(trad ? 'risktrad' : 'kartpunkter', id); if (trad && p.bilder.length) await api.taBortFil('risktrad', p.bilder).catch(e => console.error(e)); besked('Platsen är borttagen från kartan.'); });
+        bortknappar(async id => { const p = alla.find(x => x.id === id), inre = intern(p.typ); await api.taBort(inre ? 'risktrad' : 'kartpunkter', id); if (inre && p.bilder.length) await api.taBortFil('risktrad', p.bilder).catch(e => console.error(e)); besked('Platsen är borttagen från kartan.'); });
         let lager = null, k = null, valjer = null, utkast = null, senast = 'mote';
         const rita = () => { if (!k) return; lager?.remove(); lager = window.L.layerGroup().addTo(k);
           alla.filter(p => p.id !== utkast?.id && !dolda.has(p.typ)).forEach(p => ritaPunkt(p, () => oppna(p)).forEach(x => x.addTo(lager)));
@@ -255,19 +256,20 @@
           if (osparat && !varnad) { varnad = true; besked('Du har ändringar som inte är sparade. Klicka igen för att lämna dem.'); return; }
           osparat = !p.id; varnad = false; valjer = null; utkast = { ...p }; rita();
           $('#kform').innerHTML = `<form class="panel" id="kpform" style="margin-top:24px"><h2>${p.id ? 'Ändra plats' : 'Ny plats'}</h2><p class="hjalp">Dra i markeringen på kartan för att flytta den.</p>
-            <div class="par"><label>Typ<select id="ktyp">${Object.entries(T).map(([t, [n]]) => `<option value="${t}"${t === p.typ ? ' selected' : ''}${p.id && (t === 'trad') !== (p.typ === 'trad') ? ' disabled' : ''}>${n}${t === 'trad' ? ', visas bara för styrelsen' : ''}</option>`).join('')}</select></label><label>Namn, frivilligt<input id="knamn" maxlength="120" value="${esc(p.namn)}"></label></div>
+            <div class="par"><label>Typ<select id="ktyp">${Object.entries(T).map(([t, [n]]) => `<option value="${t}"${t === p.typ ? ' selected' : ''}${p.id && intern(t) !== intern(p.typ) ? ' disabled' : ''}>${n}${intern(t) ? ', visas bara för styrelsen' : ''}</option>`).join('')}</select></label><label>Namn, frivilligt<input id="knamn" maxlength="120" value="${esc(p.namn)}"></label></div>
             <label>Beskrivning, frivilligt<textarea id="kbeskr" rows="3" maxlength="1000">${esc(p.beskrivning)}</textarea></label>
             <div class="par" id="ktrumma"><label>Skick<select id="kskick"><option value="">Inte angivet</option>${Object.entries(window.KARTA.SKICK).map(([s, [n]]) => `<option value="${s}"${s === p.skick ? ' selected' : ''}>${n}</option>`).join('')}</select></label><label>Ny, datum för bytet<input id="kny" type="date" max="${idag()}" value="${esc(p.ny_datum || '')}"></label></div>
             <div id="ktrad"><label>Fastighetsägare<input id="kagare" maxlength="200" value="${esc(p.agare || '')}"></label>
               <label class="kryss" style="margin-top:14px"><input type="checkbox" id="kinfo"${p.informerad ? ' checked' : ''}>Fastighetsägare informerad</label><label id="kinfodatum" style="max-width:260px;margin-top:8px">Informerad den<input id="kinfod" type="date" max="${idag()}" value="${esc(p.informerad_datum || '')}"></label>
-              <div class="arendebilder" id="ktbilder" style="margin:18px 0 0"></div><label style="margin-top:14px">Lägg till bilder<input id="kbilder" type="file" accept="image/*" multiple></label></div>
+            </div>
+            <div id="kinterna"><div class="arendebilder" id="ktbilder" style="margin:0"></div><label style="margin-top:14px">Lägg till bilder<input id="kbilder" type="file" accept="image/*" multiple></label></div>
             <div id="karbete"><div class="par"><label>Börjar<input id="kstart" type="date" value="${esc(p.startdatum || '')}"></label><label>Slutar<input id="kslut" type="date" value="${esc(p.slutdatum || '')}"></label></div><p class="hjalp" style="margin:8px 0 12px">Arbetet döljs för besökare dagen efter slutdatumet.</p><button type="button" class="knapp liten" id="kstracka"></button></div>
             <p class="fel" role="alert"></p><div class="knappar"><button class="knapp gul">Spara</button><button type="button" class="knapp" id="kavbryt">Avbryt</button></div></form>`;
-          const vis = () => { $('#karbete').hidden = $('#ktyp').value !== 'arbete'; $('#ktrumma').hidden = $('#ktyp').value !== 'trumma'; $('#ktrad').hidden = $('#ktyp').value !== 'trad'; $('#kinfodatum').hidden = !$('#kinfo').checked; $('#kstracka').textContent = utkast.till_lat ? 'Ta bort slutpunkten' : valjer ? 'Klicka på kartan där arbetet slutar' : 'Markera en sträcka'; };
+          const vis = () => { $('#karbete').hidden = $('#ktyp').value !== 'arbete'; $('#ktrumma').hidden = $('#ktyp').value !== 'trumma'; $('#ktrad').hidden = $('#ktyp').value !== 'trad'; $('#kinterna').hidden = !intern($('#ktyp').value); $('#kinfodatum').hidden = !$('#kinfo').checked; $('#kstracka').textContent = utkast.till_lat ? 'Ta bort slutpunkten' : valjer ? 'Klicka på kartan där arbetet slutar' : 'Markera en sträcka'; };
           $('#ktyp').onchange = () => { utkast.typ = senast = $('#ktyp').value; if (utkast.typ !== 'arbete') utkast.till_lat = utkast.till_lon = null; vis(); rita(); };
           const kvarBilder = [...(p.bilder || [])];
           const visaBilder = async () => { const r = $('#ktbilder'); if (!kvarBilder.length) { r.innerHTML = ''; return; }
-            try { const u = await api.hemligaBilder('risktrad', kvarBilder); if (!r.isConnected) return; r.innerHTML = u.map((x, i) => `<div><img src="${esc(x)}" alt="Bild ${i + 1} på trädet"><button type="button" class="knapp liten fara" data-bild="${i}">Ta bort bilden</button></div>`).join('');
+            try { const u = await api.hemligaBilder('risktrad', kvarBilder); if (!r.isConnected) return; r.innerHTML = u.map((x, i) => `<div><img src="${esc(x)}" alt="Bild ${i + 1}"><button type="button" class="knapp liten fara" data-bild="${i}">Ta bort bilden</button></div>`).join('');
               r.querySelectorAll('[data-bild]').forEach(b => { b.onclick = () => { kvarBilder.splice(+b.dataset.bild, 1); osparat = true; visaBilder(); }; }); } catch (e) { console.error(e); r.textContent = 'Bilderna kunde inte laddas.'; } };
           visaBilder();
           $('#kinfo').onchange = () => { $('#kinfod').value = $('#kinfo').checked ? $('#kinfod').value || idag() : ''; vis(); };
@@ -278,16 +280,17 @@
           vis();
           formular('#kpform', async () => {
             const plats = { ...(p.id && { id: p.id }), namn: $('#knamn').value.trim(), beskrivning: $('#kbeskr').value.trim(), lat: utkast.lat, lon: utkast.lon };
-            if ($('#ktyp').value === 'trad') {
-              const filer = [...$('#kbilder').files]; if (filer.length + kvarBilder.length > 10) return 'Ett träd kan ha högst 10 bilder.';
+            if (intern($('#ktyp').value)) {
+              const typ = $('#ktyp').value, trad = typ === 'trad', info = trad && $('#kinfo').checked;
+              const filer = [...$('#kbilder').files]; if (filer.length + kvarBilder.length > 10) return 'Högst 10 bilder per plats.';
               let krympta; try { krympta = await Promise.all(filer.map(f => krymp(f))); } catch { return 'En bild går inte att läsa. Spara den som JPG och försök igen.'; }
               const nya = [];
               try {
                 for (const f of krympta) nya.push((await api.laddaUpp('risktrad', f, 'jpg')).sokvag);
-                await api.spara('risktrad', { ...plats, agare: $('#kagare').value.trim(), informerad: $('#kinfo').checked, informerad_datum: $('#kinfo').checked && $('#kinfod').value || null, bilder: [...kvarBilder, ...nya] });
+                await api.spara('risktrad', { ...plats, typ, agare: trad ? $('#kagare').value.trim() : '', informerad: info, informerad_datum: info && $('#kinfod').value || null, bilder: [...kvarBilder, ...nya] });
               } catch (e) { if (nya.length) await api.taBortFil('risktrad', nya).catch(() => {}); throw e; }
               const bort = (p.bilder || []).filter(b => !kvarBilder.includes(b)); if (bort.length) await api.taBortFil('risktrad', bort).catch(e => console.error(e));
-              osparat = false; dolda.delete('trad'); besked('Riskträdet är sparat.'); await visa(true); $('#karta')?.scrollIntoView({ block: 'center' }); return;
+              osparat = false; dolda.delete(typ); besked(trad ? 'Riskträdet är sparat.' : 'Vägskadan är sparad.'); await visa(true); $('#karta')?.scrollIntoView({ block: 'center' }); return;
             }
             const a = $('#ktyp').value === 'arbete', start = a && $('#kstart').value || null, slut = a && $('#kslut').value || null;
             if (start && slut && slut < start) return 'Slutdatumet ligger före startdatumet.';

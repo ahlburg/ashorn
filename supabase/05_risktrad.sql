@@ -22,3 +22,9 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 create policy "redaktör hanterar trädbilder" on storage.objects for all to authenticated
   using (bucket_id = 'risktrad' and (select privat.ar_redaktor()))
   with check (bucket_id = 'risktrad' and (select privat.ar_redaktor()));
+
+-- Samma tabell används för potthål och vägskador, som också bara styrelsen ser.
+alter table public.risktrad
+  add column typ text not null default 'trad' check (typ in ('trad', 'skada')),
+  add check (typ = 'trad' or (agare = '' and not informerad));
+comment on table public.risktrad is 'Interna kartpunkter för styrelsen: riskträd (trad) och potthål/vägskador (skada).';

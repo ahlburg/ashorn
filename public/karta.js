@@ -7,11 +7,14 @@
     trumma: ['Trumma', 'Trummor', '<circle cx="15" cy="15" r="13" fill="#fff" stroke="#2b2d30" stroke-width="3"/><circle cx="15" cy="15" r="6" fill="#0b57a4"/>'],
     arbete: ['Vägarbete', 'Vägarbeten', '<path d="M15 3 28 26H2z" fill="#ffcb05" stroke="#c4161c" stroke-width="3.5" stroke-linejoin="round"/><path d="M13.7 11h2.6l-.6 7h-1.4z" fill="#2b2d30"/><circle cx="15" cy="21" r="1.6" fill="#2b2d30"/>'],
     trad: ['Riskträd', 'Riskträd', '<circle cx="15" cy="15" r="13" fill="#fff" stroke="#c4161c" stroke-width="3.5"/><path d="m15 5.5 4.2 5.5h-2l3.4 4.5h-2.2l3 4.5H8.600l3-4.5H9.400l3.4-4.5h-2z" fill="#1f4a3a"/><path d="M13.7 20h2.600v4h-2.600z" fill="#7a4a24"/>'],
+    skada: ['Potthål/vägskada', 'Potthål/vägskador', '<circle cx="15" cy="15" r="13" fill="#fff" stroke="#c4161c" stroke-width="3.5"/><path d="M11 5.500h8l3.500 19h-15z" fill="#5b6166"/><path d="M15 6.500v3M15 21.500v3" stroke="#fff" stroke-width="1.700"/><path d="M10.200 16.200c-.2-2.200 2-3.600 4.300-3.900 2.600-.3 5.300.9 5.400 3.200.1 2.500-2.200 3.900-4.800 3.900-2.500 0-4.700-1.200-4.900-3.200z" fill="#111"/>'],
     annat: ['Övrigt', 'Övrigt', '<circle cx="15" cy="15" r="13" fill="#2b2d30" stroke="#fff" stroke-width="2"/><text x="15" y="21.5" text-anchor="middle" font-size="18" font-weight="800" fill="#fff">i</text>'],
   };
   /* Trummans skick syns som färg i mitten av ringen */
   const SKICK = { bra: ['Bra', '#1f7a4a'], daligt: ['Dåligt', '#f0a800'], byt: ['Behöver bytas', '#c4161c'] };
   const bild = (typ, skick) => typ === 'trumma' && SKICK[skick] ? TYPER.trumma[2].replace('#0b57a4', SKICK[skick][1]) : TYPER[typ][2];
+  /* Typer som bara styrelsen ser. De ligger i tabellen risktrad */
+  const INTERNA = ['trad', 'skada'];
   const R = 6371008, rad = Math.PI / 180;
   const xy = ([la, lo]) => [lo * rad * Math.cos(58.873 * rad) * R, la * rad * R];
   const V = VAG.map(xy), LANGD = [0];
@@ -45,5 +48,5 @@
     k.fitBounds(L.latLngBounds(VAG), { padding: [24, 24] });
     return k;
   };
-  window.KARTA = { TYPER, SKICK, bild, skapa, ikon, lage, stracka };
+  window.KARTA = { TYPER, INTERNA, SKICK, bild, skapa, ikon, lage, stracka };
 }
