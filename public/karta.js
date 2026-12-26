@@ -6,6 +6,7 @@
     mote: ['Mötesplats', 'Mötesplatser', '<rect x="1.5" y="1.5" width="27" height="27" rx="4" fill="#0b57a4" stroke="#fff" stroke-width="2"/><text x="15" y="22" text-anchor="middle" font-size="18" font-weight="800" fill="#fff">M</text>'],
     trumma: ['Trumma', 'Trummor', '<circle cx="15" cy="15" r="13" fill="#fff" stroke="#2b2d30" stroke-width="3"/><circle cx="15" cy="15" r="6" fill="#0b57a4"/>'],
     arbete: ['Vägarbete', 'Vägarbeten', '<path d="M15 3 28 26H2z" fill="#ffcb05" stroke="#c4161c" stroke-width="3.5" stroke-linejoin="round"/><path d="M13.7 11h2.6l-.6 7h-1.4z" fill="#2b2d30"/><circle cx="15" cy="21" r="1.6" fill="#2b2d30"/>'],
+    trad: ['Riskträd', 'Riskträd', '<circle cx="15" cy="15" r="13" fill="#fff" stroke="#c4161c" stroke-width="3.5"/><path d="m15 5.5 4.2 5.5h-2l3.4 4.5h-2.2l3 4.5H8.600l3-4.5H9.400l3.4-4.5h-2z" fill="#1f4a3a"/><path d="M13.7 20h2.600v4h-2.600z" fill="#7a4a24"/>'],
     annat: ['Övrigt', 'Övrigt', '<circle cx="15" cy="15" r="13" fill="#2b2d30" stroke="#fff" stroke-width="2"/><text x="15" y="21.5" text-anchor="middle" font-size="18" font-weight="800" fill="#fff">i</text>'],
   };
   /* Trummans skick syns som färg i mitten av ringen */

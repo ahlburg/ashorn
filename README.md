@@ -3,7 +3,7 @@
 Webbplats för Åshorns Samfällighetsförening. Statiska filer i `public/`, databas, inloggning och fillagring i Supabase. Inget byggsteg.
 
 ## Driftsätta
-1. Skapa ett Supabase-projekt och kör `supabase/01_schema.sql` och sedan `supabase/02_innehall.sql` , `supabase/03_arenden.sql` och `supabase/04_karta.sql`. Lägg ut funktionen i `supabase/functions/skicka-arende` utan JWT-krav.
+1. Skapa ett Supabase-projekt och kör `supabase/01_schema.sql` och sedan `supabase/02_innehall.sql` , `supabase/03_arenden.sql` , `supabase/04_karta.sql` , `supabase/05_risktrad.sql` och `supabase/06_nyhet_arbete.sql`. Lägg ut funktionen i `supabase/functions/skicka-arende` utan JWT-krav.
 2. Stäng av nyregistrering under Authentication och låt "Confirm email" vara påslaget.
 3. Skriv projektets adress och publika nyckel i `public/config.js`. Med tomma värden körs sidan i demoläge.
 4. Koppla GitHub-repot till Cloudflare. `wrangler.jsonc` pekar ut mappen `public`.

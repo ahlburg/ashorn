@@ -6,7 +6,7 @@
     document.head.append(s);
   });
   const sortera = (t, rader) => [...rader].sort((a, b) =>
-    t === 'personer' ? a.ordning - b.ordning : t === 'vagstatus' || t === 'kartpunkter' ? 0 : t === 'arenden' ? b.nummer - a.nummer : b.datum.localeCompare(a.datum) || (b.skapad || '').localeCompare(a.skapad || ''));
+    t === 'personer' ? a.ordning - b.ordning : t === 'vagstatus' || t === 'kartpunkter' || t === 'risktrad' ? 0 : t === 'arenden' ? b.nummer - a.nummer : b.datum.localeCompare(a.datum) || (b.skapad || '').localeCompare(a.skapad || ''));
 
   const skarpt = async ({ supabaseUrl, supabaseKey }) => {
     await laddaSkript('vendor/supabase.js');
@@ -36,7 +36,7 @@
         return { sokvag, url: sb.storage.from(hink).getPublicUrl(sokvag).data.publicUrl };
       },
       taBortFil: async (hink, sokvag) => { ok(await sb.storage.from(hink).remove([sokvag].flat())); },
-      hemligaBilder: async sokvagar => sokvagar.length ? ok(await sb.storage.from('arenden').createSignedUrls(sokvagar, 3600)).map(x => x.signedUrl).filter(Boolean) : [],
+      hemligaBilder: async (hink, sokvagar) => sokvagar.length ? ok(await sb.storage.from(hink).createSignedUrls(sokvagar, 3600)).map(x => x.signedUrl).filter(Boolean) : [],
       skicka: async (data, bilder) => {
         const f = new FormData(); f.append('data', JSON.stringify(data)); bilder.forEach(b => f.append('bild', b));
         const r = await fetch(supabaseUrl + '/functions/v1/skicka-arende', { method: 'POST', headers: { apikey: supabaseKey }, body: f });
@@ -59,7 +59,7 @@
       { typ: 'mote', namn: 'Exempel: mötesplats', beskrivning: '', lat: 58.8785, lon: 17.4962 }, { typ: 'mote', namn: 'Exempel: mötesplats', beskrivning: '', lat: 58.8677, lon: 17.5036 },
       { typ: 'trumma', namn: 'Exempel: trumma', beskrivning: '', lat: 58.8729, lon: 17.4991, skick: 'byt', ny_datum: '1994-07-01' }, { typ: 'trumma', namn: 'Exempel: ny trumma', beskrivning: '', lat: 58.8573, lon: 17.5165, skick: 'bra', ny_datum: '2026-05-20' },
       { typ: 'arbete', namn: 'Exempel: dikning', beskrivning: 'Kör försiktigt förbi maskinerna.', lat: 58.8636, lon: 17.5071, till_lat: 58.8604, till_lon: 17.5106, startdatum: '2026-12-20', slutdatum: '2027-01-31' },
-    ], vagstatus: [{ begransningar: ['vikt'], text: 'Gäller tills vidare under tjällossningen.', uppdaterad: '2026-12-26T09:00:00Z' }], ...structuredClone(window.DEMO) };
+    ], risktrad: [{ namn: 'Exempel: lutande gran', beskrivning: 'Lutar mot vägen.', lat: 58.8752, lon: 17.4968, agare: 'Exempel Exempelsson', informerad: false, informerad_datum: null, bilder: [] }], vagstatus: [{ begransningar: ['vikt'], text: 'Gäller tills vidare under tjällossningen.', uppdaterad: '2026-12-26T09:00:00Z' }], ...structuredClone(window.DEMO) };
     for (const t in db) db[t].forEach(r => { r.id = id(); });
     let inne = false;
     const somData = fil => new Promise((ok, fel) => { const l = new FileReader(); l.onload = () => ok(l.result); l.onerror = fel; l.readAsDataURL(fil); });
@@ -77,7 +77,7 @@
       taBort: async (t, i) => { db[t] = db[t].filter(r => r.id !== i); },
       laddaUpp: async (_h, fil) => { const url = await somData(fil); return { sokvag: url, url }; },
       taBortFil: async () => {},
-      hemligaBilder: async s => s,
+      hemligaBilder: async (_h, s) => s,
       skicka: async (data, bilder) => {
         const { typ, namn, telefon, epost, ...uppgifter } = data;
         const r = { id: id(), nummer: db.arenden.length + 1, typ, namn, telefon, epost, uppgifter, status: 'ny', anteckning: '', skapad: new Date().toISOString(), bilder: await Promise.all(bilder.map(somData)) };
