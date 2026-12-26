@@ -6,7 +6,7 @@
     document.head.append(s);
   });
   const sortera = (t, rader) => [...rader].sort((a, b) =>
-    t === 'personer' ? a.ordning - b.ordning : t === 'vagstatus' ? 0 : t === 'arenden' ? b.nummer - a.nummer : b.datum.localeCompare(a.datum) || (b.skapad || '').localeCompare(a.skapad || ''));
+    t === 'personer' ? a.ordning - b.ordning : t === 'vagstatus' || t === 'kartpunkter' ? 0 : t === 'arenden' ? b.nummer - a.nummer : b.datum.localeCompare(a.datum) || (b.skapad || '').localeCompare(a.skapad || ''));
 
   const skarpt = async ({ supabaseUrl, supabaseKey }) => {
     await laddaSkript('vendor/supabase.js');
@@ -55,7 +55,11 @@
       { titel: 'Kallelse till årsstämma 2022 med bilagor', kategori: 'Årsmöte', datum: '2022-06-19', filnamn: 'Kallelse.pdf', storlek: 0, sokvag: 'https://www.ashorn.se/wp-content/uploads/2022/06/Kallese-till-Arsstamma-2022-med-bilagor.pdf' },
       { titel: 'Årsstämma 2 juli 2022 (rättad)', kategori: 'Årsmöte', datum: '2022-06-19', filnamn: 'Arsstamma.pdf', storlek: 0, sokvag: 'https://www.ashorn.se/wp-content/uploads/2022/06/Arsstamma-220702-Rattad.pdf' },
       { titel: 'Intresseanmälan till 80-årsfesten', kategori: 'Övrigt', datum: '2022-05-09', filnamn: 'Intresseanmalan.pdf', storlek: 0, sokvag: 'https://www.ashorn.se/wp-content/uploads/2022/05/Intresseanmalan-till-Ashorn-Samfallighets-80-arsfest-2.pdf' },
-    ], arenden: [], vagstatus: [{ begransningar: ['vikt'], text: 'Gäller tills vidare under tjällossningen.', uppdaterad: '2026-12-26T09:00:00Z' }], ...structuredClone(window.DEMO) };
+    ], arenden: [], kartpunkter: [
+      { typ: 'mote', namn: 'Exempel: mötesplats', beskrivning: '', lat: 58.8785, lon: 17.4962 }, { typ: 'mote', namn: 'Exempel: mötesplats', beskrivning: '', lat: 58.8677, lon: 17.5036 },
+      { typ: 'trumma', namn: 'Exempel: trumma', beskrivning: 'Bytt 2016.', lat: 58.8729, lon: 17.4991 },
+      { typ: 'arbete', namn: 'Exempel: dikning', beskrivning: 'Kör försiktigt förbi maskinerna.', lat: 58.8636, lon: 17.5071, till_lat: 58.8604, till_lon: 17.5106, startdatum: '2026-12-20', slutdatum: '2027-01-31' },
+    ], vagstatus: [{ begransningar: ['vikt'], text: 'Gäller tills vidare under tjällossningen.', uppdaterad: '2026-12-26T09:00:00Z' }], ...structuredClone(window.DEMO) };
     for (const t in db) db[t].forEach(r => { r.id = id(); });
     let inne = false;
     const somData = fil => new Promise((ok, fel) => { const l = new FileReader(); l.onload = () => ok(l.result); l.onerror = fel; l.readAsDataURL(fil); });

@@ -18,6 +18,7 @@ insert into auth.users values
 await db.exec(readFileSync('supabase/01_schema.sql', 'utf8'));
 await db.exec(readFileSync('supabase/02_innehall.sql', 'utf8'));
 await db.exec(readFileSync('supabase/03_arenden.sql', 'utf8'));
+await db.exec(readFileSync('supabase/04_karta.sql', 'utf8'));
 await db.exec(`grant usage on schema public to anon, authenticated, service_role`);
 await db.exec(`insert into public.inlagg(slug,titel,publicerad) values('utkast','Utkast',false)`);
 let fel = 0;
@@ -60,4 +61,9 @@ await prov('besökare ändrar inte vägstatus', 'nekad', 'anon', 0, `update publ
 await prov('annan adress ändrar inte vägstatus', 0, 'authenticated', 2, `update public.vagstatus set text='x'`);
 await prov('redaktör ändrar vägstatus', 1, 'authenticated', 1, `update public.vagstatus set begransningar='{vikt,arbete}'`);
 await prov('okänd status nekas', 'nekad', 'authenticated', 1, `update public.vagstatus set begransningar='{hej}'`);
+const punkt = `insert into public.kartpunkter(typ,lat,lon) values('mote',58.87,17.5)`;
+await prov('besökare kan inte lägga in kartpunkt', 'nekad', 'anon', 0, punkt);
+await prov('annan adress kan inte lägga in kartpunkt', 'nekad', 'authenticated', 2, punkt);
+await prov('redaktör lägger in kartpunkt', 1, 'authenticated', 1, punkt);
+await prov('besökare ser kartpunkt', 1, 'anon', 0, 'select * from public.kartpunkter');
 process.exit(fel ? 1 : 0);

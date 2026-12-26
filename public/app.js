@@ -104,6 +104,30 @@
 
   const skrivknapp = () => api.anvandare() ? `<a class="knapp gul" href="${lank('/nytt-inlagg')}" data-lank>Skriv nyhet</a>` : '';
 
+  const kartikon = t => `<svg class="kartikon" viewBox="0 0 30 30" aria-hidden="true">${window.KARTA.TYPER[t][2]}</svg>`;
+  const aktuell = p => p.typ !== 'arbete' || !p.slutdatum || p.slutdatum >= idag();
+  const period = p => p.startdatum && p.slutdatum ? `${dag(p.startdatum)} till ${dag(p.slutdatum)}` : p.startdatum ? `Från ${dag(p.startdatum)}` : p.slutdatum ? `Till ${dag(p.slutdatum)}` : 'Tills vidare';
+  /* En plats blir en nål, och vid sträckor även en linje längs vägen */
+  const ritaPunkt = (p, klick, flytta) => {
+    const L = window.L, T = window.KARTA.TYPER[p.typ], ut = [], namn = p.namn || T[0];
+    if (p.till_lat) ut.push(L.polyline(window.KARTA.stracka([p.lat, p.lon], [p.till_lat, p.till_lon]), { color: '#c4161c', weight: 9, interactive: false }));
+    const n = L.marker([p.lat, p.lon], { icon: window.KARTA.ikon(p.typ), title: namn, alt: namn, draggable: !!flytta, zIndexOffset: flytta ? 1000 : p.typ === 'arbete' ? 500 : 0 }); ut.push(n);
+    if (klick) n.on('click', klick);
+    else if (flytta) { n.on('dragend', () => flytta('start', n.getLatLng()));
+      if (p.till_lat) { const s = L.marker([p.till_lat, p.till_lon], { icon: window.KARTA.ikon(p.typ), title: 'Slut på sträckan', alt: 'Slut på sträckan', draggable: true, zIndexOffset: 1000 }); s.on('dragend', () => flytta('slut', s.getLatLng())); ut.push(s); } }
+    else n.bindPopup(`<strong>${esc(namn)}</strong>${p.namn ? `<br>${T[0]}` : ''}${p.typ === 'arbete' ? `<br>${esc(period(p))}` : ''}<br>${window.KARTA.lage([p.lat, p.lon])}${p.beskrivning ? `<br>${esc(p.beskrivning).replace(/\n/g, '<br>')}` : ''}`);
+    return ut;
+  };
+  const medKarta = async (sel, gor) => {
+    const ruta = $(sel);
+    try { const k = await window.KARTA.skapa(ruta); if (k) gor(k); } catch (e) { console.error(e); ruta.innerHTML = '<p class="tomt">Kartan kunde inte laddas. Ladda om sidan och försök igen.</p>'; }
+  };
+  const hamtaPosition = (info, klar) => {
+    info.textContent = 'Hämtar positionen.';
+    if (!navigator.geolocation) { info.textContent = 'Din enhet kan inte visa positionen.'; return; }
+    navigator.geolocation.getCurrentPosition(p => { if (!info.isConnected) return; info.textContent = `Positionen är hämtad, med cirka ${Math.round(p.coords.accuracy)} meters noggrannhet.`; klar({ lat: +p.coords.latitude.toFixed(6), lon: +p.coords.longitude.toFixed(6) }); },
+      () => { info.textContent = 'Positionen gick inte att hämta. Tillåt platstjänster för sidan och försök igen.'; }, { enableHighAccuracy: true, timeout: 12000 });
+  };
   const statusskylt = v => {
     if (!v?.uppdaterad) return '';
     const b = v.begransningar, tid = new Date(v.uppdaterad).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' });
@@ -156,7 +180,7 @@
       const bra = BRA.filter(b => ute.some(p => p.slug === b[0]));
       return ['', `<section class="scen">${skog()}<div class="bredd">
         <div class="tavla"><div class="platta"><div class="ram"><b>Åshornsvägen</b><dl><div><dt>Viksnäs</dt><dd>5,2 km</dd></div><div><dt>Hållsnäs</dt><dd>6,5 km</dd></div></dl></div></div></div>
-        <div class="valkommen"><h1>Välkommen till Åshorns Samfällighet</h1><p>Vi sköter den enskilda vägen från Tureholm till Hållsnäs. Föreningen bildades 1942 och hade 153 medlemmar i december 2026.</p>${statusskylt(lage)}<div class="knappar"><a class="knapp" href="${lank('/anmal-fel')}" data-lank>Anmäl fel på vägen</a><a class="knapp" href="${lank('/dispens')}" data-lank>Ansök om dispens</a></div></div>
+        <div class="valkommen"><h1>Välkommen till Åshorns Samfällighet</h1><p>Vi sköter den enskilda vägen från Tureholm till Hållsnäs. Föreningen bildades 1942 och hade 153 medlemmar i december 2026.</p>${statusskylt(lage)}<div class="knappar"><a class="knapp" href="${lank('/anmal-fel')}" data-lank>Anmäl fel på vägen</a><a class="knapp" href="${lank('/dispens')}" data-lank>Ansök om dispens</a><a class="knapp" href="${lank('/karta')}" data-lank>Karta över vägen</a></div></div>
       </div></section>
       ${forst ? `<div class="vagen"><div class="bredd"><a href="${lank('/nyheter/' + forst.slug)}" data-lank><span class="splash"><svg viewBox="0 0 120 120" aria-hidden="true"><polygon points="60.0,1.0 69.4,12.9 82.6,5.5 86.7,20.1 101.7,18.3 99.9,33.3 114.5,37.4 107.1,50.6 119.0,60.0 107.1,69.4 114.5,82.6 99.9,86.7 101.7,101.7 86.7,99.9 82.6,114.5 69.4,107.1 60.0,119.0 50.6,107.1 37.4,114.5 33.3,99.9 18.3,101.7 20.1,86.7 5.5,82.6 12.9,69.4 1.0,60.0 12.9,50.6 5.5,37.4 20.1,33.3 18.3,18.3 33.3,20.1 37.4,5.5 50.6,12.9"/></svg><b>Senaste nytt!</b></span><span class="rad">${skylt(forst.kategori)}<strong>${esc(forst.titel)}</strong><time datetime="${esc(forst.datum)}">${dag(forst.datum)}</time></span></a></div></div>` : ''}
       <section class="del"><div class="bredd"><div class="rubrik"><h2>Fler nyheter</h2><div class="knappar">${skrivknapp()}<a href="${lank('/nyheter')}" data-lank>Alla nyheter</a></div></div><ul class="nyheter">${ute.filter(p => p !== forst).slice(0, 5).map(nyhetsrad).join('')}</ul></div></section>
@@ -183,26 +207,71 @@
       const folk = await api.lista('personer');
       return ['Förtroendevalda', `<div class="bredd" style="padding-bottom:88px"><div class="sidhuvud"><h1>Förtroendevalda</h1><p>Kontaktuppgifter till styrelse, valberedning och revisorer. Allmänna frågor går till <a href="mailto:info@ashorn.se">info@ashorn.se</a>.</p></div>${styrelsen(folk)}${ovriga(folk)}</div>`];
     },
+    '/karta': async () => {
+      const alla = (await api.lista('kartpunkter')).filter(aktuell), T = window.KARTA.TYPER, typer = Object.keys(T).filter(t => alla.some(p => p.typ === t)), arbeten = alla.filter(p => p.typ === 'arbete');
+      return ['Karta', `<div class="bredd" style="padding-bottom:88px"><div class="sidhuvud rubrik"><h1>Karta över vägen</h1>${api.anvandare() ? `<a class="knapp gul" href="${lank('/redigera-karta')}" data-lank>Ändra kartan</a>` : ''}</div>
+        <div class="kartval" role="group" aria-label="Visa på kartan">${typer.map(t => `<label class="kryss"><input type="checkbox" value="${t}" checked>${kartikon(t)}${T[t][1]} (${alla.filter(p => p.typ === t).length})</label>`).join('')}</div>
+        <div class="karta" id="karta"></div>${arbeten.length ? `<div class="arkiv"><h2>Vägarbeten</h2><ul class="nyheter">${arbeten.map(p => `<li><time>${esc(period(p))}</time><div><h3>${esc(p.namn || 'Vägarbete')}</h3><p>${esc([window.KARTA.lage([p.lat, p.lon]), p.beskrivning].filter(Boolean).join('. '))}</p></div><div>${skylt('Vägarbete')}</div></li>`).join('')}</ul></div>` : ''}</div>`,
+        () => medKarta('#karta', k => {
+          const lager = {}; typer.forEach(t => { lager[t] = window.L.layerGroup(alla.filter(p => p.typ === t).flatMap(p => ritaPunkt(p))).addTo(k); });
+          main.querySelectorAll('.kartval input').forEach(i => { i.onchange = () => i.checked ? lager[i.value].addTo(k) : lager[i.value].remove(); });
+        })];
+    },
+    '/redigera-karta': () => admin('Karta', async () => {
+      const alla = await api.lista('kartpunkter'), T = window.KARTA.TYPER;
+      return [`<p style="max-width:70ch;margin-bottom:16px">Klicka på kartan för att lägga till en plats, eller på en befintlig för att ändra den. Står du vid vägen kan du använda telefonens position.</p><div class="knappar" style="margin-bottom:12px"><button class="knapp gul" id="harjag">Lägg till där jag står</button><span class="hjalp" id="posinfo" role="status"></span></div><div class="karta" id="karta"></div><div id="kform"></div>
+        <ul class="rader">${alla.map(p => `<li><div class="kartrad">${kartikon(p.typ)}<div><strong>${esc(p.namn || T[p.typ][0])}</strong><small>${esc([window.KARTA.lage([p.lat, p.lon]), p.typ === 'arbete' ? period(p) + (aktuell(p) ? '' : ', avslutat och dolt för besökare') : ''].filter(Boolean).join(', '))}</small></div></div><div class="knappar"><button class="knapp liten" data-andra="${esc(p.id)}">Ändra</button>${bortknapp(p.id)}</div></li>`).join('') || '<li>Inga platser än.</li>'}</ul>`, () => {
+        bortknappar(async id => { await api.taBort('kartpunkter', id); besked('Platsen är borttagen från kartan.'); });
+        let lager = null, k = null, valjer = null, utkast = null, senast = 'mote';
+        const rita = () => { if (!k) return; lager?.remove(); lager = window.L.layerGroup().addTo(k);
+          alla.filter(p => p.id !== utkast?.id).forEach(p => ritaPunkt(p, () => oppna(p)).forEach(x => x.addTo(lager)));
+          if (utkast) ritaPunkt(utkast, null, (f, ll) => { if (f === 'slut') Object.assign(utkast, { till_lat: ll.lat, till_lon: ll.lng }); else Object.assign(utkast, { lat: ll.lat, lon: ll.lng }); osparat = true; rita(); }).forEach(x => x.addTo(lager)); };
+        const oppna = p => {
+          if (osparat && !varnad) { varnad = true; besked('Du har ändringar som inte är sparade. Klicka igen för att lämna dem.'); return; }
+          osparat = !p.id; varnad = false; valjer = null; utkast = { ...p }; rita();
+          $('#kform').innerHTML = `<form class="panel" id="kpform" style="margin-top:24px"><h2>${p.id ? 'Ändra plats' : 'Ny plats'}</h2><p class="hjalp">Dra i markeringen på kartan för att flytta den.</p>
+            <div class="par"><label>Typ<select id="ktyp">${Object.entries(T).map(([t, [n]]) => `<option value="${t}"${t === p.typ ? ' selected' : ''}>${n}</option>`).join('')}</select></label><label>Namn, frivilligt<input id="knamn" maxlength="120" value="${esc(p.namn)}"></label></div>
+            <label>Beskrivning, frivilligt<textarea id="kbeskr" rows="3" maxlength="1000">${esc(p.beskrivning)}</textarea></label>
+            <div id="karbete"><div class="par"><label>Börjar<input id="kstart" type="date" value="${esc(p.startdatum || '')}"></label><label>Slutar<input id="kslut" type="date" value="${esc(p.slutdatum || '')}"></label></div><p class="hjalp" style="margin:8px 0 12px">Arbetet döljs för besökare dagen efter slutdatumet.</p><button type="button" class="knapp liten" id="kstracka"></button></div>
+            <p class="fel" role="alert"></p><div class="knappar"><button class="knapp gul">Spara</button><button type="button" class="knapp" id="kavbryt">Avbryt</button></div></form>`;
+          const vis = () => { $('#karbete').hidden = $('#ktyp').value !== 'arbete'; $('#kstracka').textContent = utkast.till_lat ? 'Ta bort slutpunkten' : valjer ? 'Klicka på kartan där arbetet slutar' : 'Markera en sträcka'; };
+          $('#ktyp').onchange = () => { utkast.typ = senast = $('#ktyp').value; if (utkast.typ !== 'arbete') utkast.till_lat = utkast.till_lon = null; vis(); rita(); };
+          $('#kstracka').onclick = () => { if (utkast.till_lat) { utkast.till_lat = utkast.till_lon = null; osparat = true; rita(); } else { valjer = () => { valjer = null; vis(); }; $('#karta').scrollIntoView({ block: 'center' }); } vis(); };
+          $('#kavbryt').onclick = () => { osparat = false; utkast = null; valjer = null; $('#kform').innerHTML = ''; rita(); };
+          vis();
+          formular('#kpform', async () => {
+            const a = $('#ktyp').value === 'arbete', start = a && $('#kstart').value || null, slut = a && $('#kslut').value || null;
+            if (start && slut && slut < start) return 'Slutdatumet ligger före startdatumet.';
+            await api.spara('kartpunkter', { ...(p.id && { id: p.id }), typ: $('#ktyp').value, namn: $('#knamn').value.trim(), beskrivning: $('#kbeskr').value.trim(), lat: utkast.lat, lon: utkast.lon, till_lat: utkast.till_lat ?? null, till_lon: utkast.till_lon ?? null, startdatum: start, slutdatum: slut });
+            osparat = false; besked('Platsen är sparad på kartan.'); await visa(true); $('#karta')?.scrollIntoView({ block: 'center' });
+          });
+        };
+        const ny = (lat, lon) => oppna({ typ: senast, namn: '', beskrivning: '', lat, lon });
+        medKarta('#karta', karta => { k = karta; rita(); k.on('click', e => { if (valjer) { Object.assign(utkast, { till_lat: e.latlng.lat, till_lon: e.latlng.lng }); osparat = true; valjer(); rita(); } else ny(e.latlng.lat, e.latlng.lng); }); });
+        $('#harjag').onclick = () => hamtaPosition($('#posinfo'), p => { ny(p.lat, p.lon); k?.setView([p.lat, p.lon], 17); });
+        main.querySelectorAll('[data-andra]').forEach(b => { b.onclick = () => { const p = alla.find(x => x.id === b.dataset.andra); oppna(p); if (utkast?.id === p.id) { k?.setView([p.lat, p.lon], 16); $('#karta').scrollIntoView({ block: 'start' }); } }; });
+      }];
+    }),
     '/anmal-fel': async () => {
       const v = await vagchef();
       return ['Anmäl fel', `<div class="bredd"><div class="sidhuvud"><h1>Anmäl fel på vägen</h1><p>Potthål, träd, snö, skyltar eller vatten. Anmälan går till styrelsen.</p>${ringrad(v)}</div><form class="panel" id="felform" style="padding-bottom:88px">
         <label>Vad gäller det?<select id="feltyp" required><option value="">Välj</option>${val(FELTYPER)}</select></label>
-        <div><label>Var på vägen?<input id="fplats" maxlength="300" placeholder="Till exempel vid infarten till Eriksdal"></label><div class="knappar" style="margin-top:10px"><button type="button" class="knapp liten" id="hamta">Använd min position</button><span class="hjalp" id="posinfo" role="status"></span></div></div>
+        <div><label>Var på vägen?<input id="fplats" maxlength="300" placeholder="Till exempel vid infarten till Eriksdal"></label><div class="knappar" style="margin-top:10px"><button type="button" class="knapp liten" id="hamta">Använd min position</button><button type="button" class="knapp liten" id="valjkarta">Välj på kartan</button><button type="button" class="knapp liten" id="taborpos" hidden>Ta bort position</button></div><p class="hjalp" id="posinfo" role="status" style="margin-top:8px"></p><div class="karta liten-karta" id="felkarta" hidden></div></div>
         <label>Beskriv felet<textarea id="fbeskr" rows="5" maxlength="3000" required></textarea></label>
         <div><label>Bilder, högst 3<input id="fbild" type="file" accept="image/*" multiple></label></div>
         <h2>Kontaktuppgifter</h2><p class="hjalp">Frivilligt, men bra om vi behöver fråga något.</p>${kontaktfalt('')}${integritet}
         ${robotkoll}<p class="fel" role="alert"></p><div><button class="knapp gul">Skicka anmälan</button></div></form></div>`, () => {
         let position = null; startaRobotkoll();
-        $('#hamta').onclick = () => {
-          if (position) { position = null; $('#posinfo').textContent = ''; $('#hamta').textContent = 'Använd min position'; return; }
-          $('#posinfo').textContent = 'Hämtar positionen.';
-          if (!navigator.geolocation) { $('#posinfo').textContent = 'Din enhet kan inte visa positionen. Beskriv platsen i text.'; return; }
-          navigator.geolocation.getCurrentPosition(p => { position = { lat: +p.coords.latitude.toFixed(6), lon: +p.coords.longitude.toFixed(6) }; osparat = true;
-            $('#posinfo').textContent = `Positionen är tillagd, med cirka ${Math.round(p.coords.accuracy)} meters noggrannhet.`; $('#hamta').textContent = 'Ta bort position'; },
-          () => { $('#posinfo').textContent = 'Positionen gick inte att hämta. Beskriv platsen i text.'; }, { enableHighAccuracy: true, timeout: 12000 });
-        };
+        let k = null, nal = null;
+        const satt = p => { position = p; osparat = true; $('#taborpos').hidden = !p;
+          if (k) { nal?.remove(); nal = null; if (p) { nal = window.L.marker([p.lat, p.lon], { icon: window.KARTA.ikon('arbete'), draggable: true, title: 'Platsen för felet', alt: 'Platsen för felet' }).addTo(k); nal.on('dragend', () => { const l = nal.getLatLng(); satt({ lat: +l.lat.toFixed(6), lon: +l.lng.toFixed(6) }); }); } } };
+        const visaPlats = p => { satt(p); $('#posinfo').textContent = ['Platsen är markerad.', window.KARTA.lage([p.lat, p.lon])].filter(Boolean).join(' '); };
+        $('#hamta').onclick = () => hamtaPosition($('#posinfo'), p => { satt(p); k?.setView([p.lat, p.lon], 16); });
+        $('#taborpos').onclick = () => { satt(null); $('#posinfo').textContent = ''; };
+        $('#valjkarta').onclick = () => { const r = $('#felkarta'); r.hidden = !r.hidden; $('#valjkarta').textContent = r.hidden ? 'Välj på kartan' : 'Dölj kartan'; if (r.hidden) return; $('#posinfo').textContent ||= 'Klicka på kartan där felet finns.';
+          if (!r.dataset.klar) { r.dataset.klar = 1; medKarta('#felkarta', x => { k = x; if (position) satt(position); k.on('click', e => visaPlats({ lat: +e.latlng.lat.toFixed(6), lon: +e.latlng.lng.toFixed(6) })); }); } };
         formular('#felform', async () => {
-          if (!$('#fplats').value.trim() && !position) return 'Beskriv platsen eller använd din position.';
+          if (!$('#fplats').value.trim() && !position) return 'Beskriv platsen eller markera den på kartan.';
           const filer = [...$('#fbild').files]; if (filer.length > 3) return 'Välj högst 3 bilder.';
           let bilder; try { bilder = await Promise.all(filer.map(f => krymp(f))); } catch { return 'En bild går inte att läsa. Spara den som JPG och försök igen.'; }
           return skickaArende({ typ: 'fel', feltyp: $('#feltyp').value, plats: $('#fplats').value.trim(), ...(position && { position }), beskrivning: $('#fbeskr').value.trim(), ...kontaktdata() }, bilder, 'Tack för din anmälan', 'Styrelsen tar hand om det.');
@@ -243,7 +312,7 @@
       const flera = v => esc(v).replace(/\n/g, '<br>');
       const karta = p => p ? `<a href="https://www.openstreetmap.org/?mlat=${+p.lat}&amp;mlon=${+p.lon}#map=17/${+p.lat}/${+p.lon}" target="_blank" rel="noopener">Visa på karta</a>` : '';
       const kort = a => { const u = a.uppgifter; return `<details class="arende" data-id="${esc(a.id)}"><summary><span class="skylt ${{ ny: 'varning', pagar: '', }[a.status] ?? 'regler'}">${STATUS[a.status]}</span><strong>${a.nummer}. ${esc(rubrik(a))}</strong><small>${datum(a.skapad)}</small></summary><div class="innehall">
-        <dl>${a.typ === 'fel' ? rad('Plats', esc(u.plats)) + rad('Position', karta(u.position)) + rad('Beskrivning', flera(u.beskrivning)) : rad('Fastighet', esc(u.fastighet)) + rad('Varför nu', flera(u.angelagenhet)) + u.transporter.map((t, i) => rad('Transport ' + (i + 1), `${esc(datum(t.tid))}<br>${esc(t.bolag)}, ${esc(t.regnr || 'regnr saknas')}<br>${esc(t.fordon)}, ${esc(t.vikt)} ton, ${esc(t.axlar)} axlar<br>Last: ${esc(t.last)}`)).join('')}
+        <dl>${a.typ === 'fel' ? rad('Plats', esc(u.plats)) + rad('Position', u.position ? `${window.KARTA.lage([u.position.lat, u.position.lon])} ${karta(u.position)}` : '') + rad('Beskrivning', flera(u.beskrivning)) : rad('Fastighet', esc(u.fastighet)) + rad('Varför nu', flera(u.angelagenhet)) + u.transporter.map((t, i) => rad('Transport ' + (i + 1), `${esc(datum(t.tid))}<br>${esc(t.bolag)}, ${esc(t.regnr || 'regnr saknas')}<br>${esc(t.fordon)}, ${esc(t.vikt)} ton, ${esc(t.axlar)} axlar<br>Last: ${esc(t.last)}`)).join('')}
         ${rad('Från', [esc(a.namn), a.telefon && `<a href="${tel(a.telefon)}">${esc(a.telefon)}</a>`, a.epost && `<a href="mailto:${esc(encodeURIComponent(a.epost).replace('%40', '@'))}?subject=${encodeURIComponent(`Ärende ${a.nummer}: ${rubrik(a)}`)}">${esc(a.epost)}</a>`].filter(Boolean).join('<br>') || 'Anonym')}</dl>
         <div class="arendebilder"></div><form class="panel"><label>Status<select data-status>${(a.typ === 'fel' ? ['ny', 'pagar', 'klar'] : ['ny', 'pagar', 'beviljad', 'avslagen', 'klar']).map(s => `<option value="${s}"${s === a.status ? ' selected' : ''}>${STATUS[s]}</option>`).join('')}</select></label><label>Anteckning för styrelsen<textarea data-ant rows="3">${esc(a.anteckning)}</textarea></label><div class="knappar"><button class="knapp gul">Spara</button>${bortknapp(a.id)}</div></form></div></details>`; };
       return [`<label class="smal" style="margin-bottom:20px">Visa<select id="avisa"><option value="oppna">Öppna ärenden</option><option value="fel">Alla felanmälningar</option><option value="dispens">Alla dispenser</option><option value="alla">Alla ärenden</option></select></label><div id="alista"></div><p class="hjalp" style="margin-top:20px">Ärenden innehåller personuppgifter. Ta bort dem när de inte behövs längre.</p>`, () => {
@@ -409,7 +478,7 @@
   const admin = async (flik, bygg) => {
     if (!api.anvandare()) { ga('/logga-in'); return null; }
     const [html, efter] = await bygg();
-    const flikar = [['Nyheter', '/redigera'], ['Ärenden', '/arenden'], ['Vägstatus', '/vagstatus'], ['Dokument', '/redigera-dokument'], ['Förtroendevalda', '/redigera-fortroendevalda'], ['Konto', '/konto']];
+    const flikar = [['Nyheter', '/redigera'], ['Ärenden', '/arenden'], ['Vägstatus', '/vagstatus'], ['Karta', '/redigera-karta'], ['Dokument', '/redigera-dokument'], ['Förtroendevalda', '/redigera-fortroendevalda'], ['Konto', '/konto']];
     return ['Redigera', `<div class="bredd" style="padding-bottom:88px"><div class="sidhuvud"><h1>Redigera sidan</h1></div><nav class="flikar" aria-label="Redigera">${flikar.map(([n, v]) => `<a href="${lank(v)}" data-lank${n === flik ? ' aria-current="page"' : ''}>${n}</a>`).join('')}</nav>${html}</div>`, efter];
   };
   const saknas = () => ['Sidan finns inte', `<div class="bredd"><div class="sidhuvud"><h1>Sidan finns inte</h1><p>Den kan ha flyttats eller tagits bort. <a href="${lank('/nyheter')}" data-lank>Sök bland nyheterna</a> eller <a href="${lank('/')}" data-lank>gå till startsidan</a>.</p></div></div>`];
@@ -427,7 +496,7 @@
     } catch (e) { console.error(e); }
   };
   const ramen = vag => {
-    const punkter = [['Nyheter', '/nyheter'], ['Dokument', '/dokument'], ['Förtroendevalda', '/fortroendevalda'], ['Anmäl fel', '/anmal-fel'], api.anvandare() ? ['Redigera', '/redigera'] : ['Logga in', '/logga-in']];
+    const punkter = [['Nyheter', '/nyheter'], ['Dokument', '/dokument'], ['Karta', '/karta'], ['Förtroendevalda', '/fortroendevalda'], ['Anmäl fel', '/anmal-fel'], api.anvandare() ? ['Redigera', '/redigera'] : ['Logga in', '/logga-in']];
     const har = v => vag === v || vag.startsWith(v + '/') || (v === '/redigera' && /^\/(redigera|nytt|konto|arenden|vagstatus)/.test(vag));
     $('#meny').innerHTML = punkter.map(([n, v]) => `<a href="${lank(v)}" data-lank${har(v) ? ' aria-current="page"' : ''}>${n}</a>`).join('') + (api.anvandare() ? '<button type="button" data-loggaut>Logga ut</button>' : '');
     $('.namn').href = lank('/');
