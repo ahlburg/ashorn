@@ -157,7 +157,7 @@
     }),
     '/konto': () => admin('Konto', async () => [`<p style="margin-bottom:20px">Inloggad som ${esc(api.anvandare().epost)}.</p><form class="panel smal" id="byt"><label>Nytt lösenord<input id="nytt" type="password" autocomplete="new-password" minlength="10" required></label><p class="hjalp">Minst 10 tecken.</p><p class="fel" role="alert"></p><div class="knappar"><button class="knapp gul">Byt lösenord</button><button type="button" class="knapp" id="ut">Logga ut</button></div></form>`, () => {
       formular('#byt', async () => { await api.bytLosenord($('#nytt').value); $('#byt').reset(); osparat = false; besked('Lösenordet är bytt.'); });
-      $('#ut').onclick = async () => { osparat = false; await api.loggaUt(); besked('Du är utloggad.'); ga('/'); };
+      $('#ut').onclick = loggaUt;
     }]),
     '/nytt-inlagg': () => admin('Nyheter', () => inlaggsform({ titel: '', kategori: 'Information', innehall: '', datum: idag(), publicerad: true, fast: false })),
     '/nytt-dokument': () => admin('Dokument', async () => [`<h2 style="margin-bottom:20px">Ladda upp dokument</h2><form class="panel" id="dokform">
@@ -292,9 +292,14 @@
   const ramen = vag => {
     const punkter = [['Nyheter', '/nyheter'], ['Dokument', '/dokument'], ['Förtroendevalda', '/fortroendevalda'], api.anvandare() ? ['Redigera', '/redigera'] : ['Logga in', '/logga-in']];
     const har = v => vag === v || vag.startsWith(v + '/') || (v === '/redigera' && /^\/(redigera|nytt|konto)/.test(vag));
-    $('#meny').innerHTML = punkter.map(([n, v]) => `<a href="${lank(v)}" data-lank${har(v) ? ' aria-current="page"' : ''}>${n}</a>`).join('');
+    $('#meny').innerHTML = punkter.map(([n, v]) => `<a href="${lank(v)}" data-lank${har(v) ? ' aria-current="page"' : ''}>${n}</a>`).join('') + (api.anvandare() ? '<button type="button" data-loggaut>Logga ut</button>' : '');
     $('.namn').href = lank('/');
     $('#fot').innerHTML = `<div><h2>Åshorns Samfällighetsförening</h2><p>Förvaltar Åshornsvägen, Trosa Tureholm ga:24.</p></div><div><h2>Kontakt</h2><p><a href="mailto:info@ashorn.se">info@ashorn.se</a></p></div><ul>${punkter.map(([n, v]) => `<li><a href="${lank(v)}" data-lank>${n}</a></li>`).join('')}</ul>`;
+  };
+  const loggaUt = async () => {
+    if (osparat && !varnad) { varnad = true; besked('Du har ändringar som inte är sparade. Klicka igen för att logga ut.'); return; }
+    osparat = false;
+    try { await api.loggaUt(); besked('Du är utloggad.'); ga('/'); } catch (e) { console.error(e); besked('Det gick inte att logga ut. Försök igen.'); }
   };
   let omgang = 0;
   const visa = async (stanna = false) => {
@@ -316,6 +321,7 @@
 
   document.addEventListener('click', e => {
     if (e.target.closest('[data-hoppa]')) { e.preventDefault(); main.focus(); return; }
+    if (e.target.closest('[data-loggaut]')) { loggaUt(); return; }
     const a = e.target.closest('a[data-lank]');
     if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
     if (osparat && !varnad) { e.preventDefault(); varnad = true; besked('Du har ändringar som inte är sparade. Klicka igen för att lämna sidan.'); return; }
