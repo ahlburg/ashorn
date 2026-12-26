@@ -458,7 +458,7 @@
   };
 
   const val = (lista, nu) => lista.map(k => `<option${k === nu ? ' selected' : ''}>${k}</option>`).join('');
-  const bortknapp = id => `<button class="knapp liten fara" data-bort="${esc(id)}">Ta bort</button>`;
+  const bortknapp = id => `<button type="button" class="knapp liten fara" data-bort="${esc(id)}">Ta bort</button>`;
   const bortknappar = gor => main.querySelectorAll('[data-bort]').forEach(b => { b.onclick = async () => {
     if (!b.classList.contains('saker')) { b.classList.add('saker'); b.textContent = 'Ja, ta bort'; setTimeout(() => { b.classList.remove('saker'); b.textContent = 'Ta bort'; }, 4000); return; }
     b.disabled = true;
