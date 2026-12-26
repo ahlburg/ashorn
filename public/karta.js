@@ -52,5 +52,5 @@
     k.fitBounds(L.latLngBounds(VAG), { padding: [24, 24] });
     return k;
   };
-  window.KARTA = { TYPER, INTERNA, STYRELSENS, SKICK, bild, skapa, ikon, lage, stracka, avstand };
+  window.KARTA = { TYPER, INTERNA, STYRELSENS, SKICK, bild, skapa, ikon, lage, stracka, avstand, langsVagen, LANGD: LANGD.at(-1) };
 }

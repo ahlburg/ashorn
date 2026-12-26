@@ -119,7 +119,7 @@
   };
   const skadetext = p => [p.skapad && 'Inlagd ' + dag(new Date(p.skapad).toLocaleDateString('sv-SE')), p.lagad_datum && 'Lagad ' + dag(p.lagad_datum), p.tidigare && `Lagad ${p.tidigare} ${p.tidigare === 1 ? 'gång' : 'gånger'} tidigare inom 30 meter`].filter(Boolean);
   const punkttext = p => p.typ === 'trumma' ? trumtext(p) : p.typ === 'trad' ? tradtext(p) : p.typ === 'skada' || p.typ === 'lagad' ? skadetext(p) : [];
-  let franArende = null;
+  let franArende = null, andraPlats = null, remsAr = 5;
   const tradtext = p => [p.agare && 'Fastighetsägare: ' + p.agare, p.informerad ? 'Informerad' + (p.informerad_datum ? ' ' + dag(p.informerad_datum) : '') : 'Fastighetsägaren är inte informerad'].filter(Boolean);
   const tradbilder = async (p, ruta) => {
     if (!p.bilder?.length) return;
@@ -325,12 +325,52 @@
         };
         const filtrera = () => { main.querySelectorAll('.kartval input').forEach(i => { i.checked = !dolda.has(i.value); }); main.querySelectorAll('.rader [data-typ]').forEach(l => { l.hidden = dolda.has(l.dataset.typ); }); rita(); };
         main.querySelectorAll('.kartval input').forEach(i => { i.onchange = () => { if (i.checked) dolda.delete(i.value); else dolda.add(i.value); filtrera(); }; });
-        let vantar = null;
+        let vantar = null, medKartan = null;
         const ny = (lat, lon) => { const f = vantar; vantar = null; $('#posinfo').textContent = ''; oppna({ typ: senast, namn: '', beskrivning: '', ...f, lat, lon }); };
-        medKarta('#karta', karta => { k = karta; rita();
+        medKarta('#karta', karta => { k = karta; rita(); medKartan?.();
           if (franArende) { const f = franArende; franArende = null; if (f.lat) { oppna(f); k.setView([f.lat, f.lon], 16, { animate: false }); } else { vantar = f; $('#posinfo').textContent = 'Anmälan saknar position. Klicka på kartan där platsen är.'; } $('#karta').scrollIntoView({ block: 'center' }); } k.on('click', e => { if (valjer) { Object.assign(utkast, { till_lat: e.latlng.lat, till_lon: e.latlng.lng }); osparat = true; valjer(); rita(); } else ny(e.latlng.lat, e.latlng.lng); }); });
         $('#harjag').onclick = () => hamtaPosition($('#posinfo'), p => { ny(p.lat, p.lon); k?.setView([p.lat, p.lon], 17); });
         main.querySelectorAll('[data-andra]').forEach(b => { b.onclick = () => { const p = alla.find(x => x.id === b.dataset.andra); oppna(p); if (utkast?.id === p.id) { k?.setView([p.lat, p.lon], 16); $('#karta').scrollIntoView({ block: 'start' }); } }; });
+        const id = andraPlats; andraPlats = null; if (id && !franArende) { const p = alla.find(x => x.id === id); if (p) { oppna(p); medKartan = () => k.setView([p.lat, p.lon], 16, { animate: false }); setTimeout(() => $('#karta')?.scrollIntoView({ block: 'start' }), 0); } }
+      }];
+    }),
+    '/styrelserum-vagremsan': () => admin('Vägremsan', async () => {
+      const K = window.KARTA, R = window.REMSA, T = K.TYPER, langd = K.LANGD;
+      const rakna = p => { const l = K.langsVagen([p.lat, p.lon]); return { ...p, meter: l.meter, langt: l.avstand > 300 }; };
+      const alla = [...(await api.lista('kartpunkter')).filter(aktuell), ...await risktraden()].map(rakna), nara = alla.filter(p => !p.langt), bort = alla.length - nara.length;
+      const arbeten = nara.filter(p => p.typ === 'arbete').map(p => { const s = p.till_lat ? K.langsVagen([p.till_lat, p.till_lon]).meter : p.meter; return { ...p, meter: Math.min(p.meter, s), slut: Math.max(p.meter, s), planerat: planerat(p) }; });
+      const over = nara.filter(p => p.typ === 'skada' || p.typ === 'trad'), under = nara.filter(p => ['trumma', 'mote', 'annat'].includes(p.typ)), lagade = nara.filter(p => p.typ === 'lagad');
+      const rad = p => `<strong>${esc(p.namn || T[p.typ][0])}</strong>, km ${R.km(p.meter)}${[p.namn && T[p.typ][0], p.typ === 'arbete' && period(p), ...punkttext(p)].filter(Boolean).map(x => '. ' + esc(x)).join('')}.`;
+      const gora = [...over.filter(p => p.typ !== 'trad' || !p.informerad), ...under.filter(p => p.skick === 'daligt' || p.skick === 'byt'), ...arbeten].sort((a, b) => a.meter - b.meter);
+      const lankar = p => `<div class="knappar"><a class="knapp liten" href="${lank('/karta/' + p.id)}" data-lank>Visa på kartan</a><button class="knapp liten" data-remsandra="${esc(p.id)}">Ändra</button></div>`;
+      return [`<div class="remsval"><p>Hela vägen som ett rakt band. Klicka på en symbol eller en färgad ruta för att se vad som finns där.</p><label>Räkna lagningar<select id="remsar"><option value="5"${remsAr ? ' selected' : ''}>Senaste 5 åren</option><option value="0"${remsAr ? '' : ' selected'}>Alla år</option></select></label><button class="knapp" id="skrivut">Skriv ut</button></div>
+        <h1 class="bara-utskrift" style="font-size:1.5rem;margin:0 0 14px">Åshornsvägen, ${dag(idag())}</h1>
+        <div class="remsa" id="remsa"></div>
+        <p class="forklaring nyckel"><span id="remstext"></span>${['Ingen', '1', '2', '3 eller fler'].map((t, i) => `<span><i style="background:${R.FARG[i]}"></i>${t}</span>`).join('')}</p>${under.some(p => p.skick) ? skickforklaring(under) : ''}
+        <div class="remsinfo" id="remsinfo" aria-live="polite"></div>${bort ? `<p class="hjalp" style="margin-top:14px">${bort === 1 ? 'En plats ligger' : bort + ' platser ligger'} mer än 300 meter från vägen och visas bara på kartan.</p>` : ''}
+        ${gora.length ? `<div class="bara-utskrift"><h2>Att åtgärda och pågående arbeten</h2><ul>${gora.map(p => `<li>${rad(p)}</li>`).join('')}</ul></div>` : ''}`, () => {
+        main.firstElementChild.classList.add('har-remsa');
+        let falt = [];
+        const visaVal = val => {
+          main.querySelectorAll('.remsa .val').forEach(g => g.setAttribute('aria-pressed', g.dataset.val === val));
+          const f = val?.startsWith('ruta-') && falt[+val.slice(5)], p = !f && nara.find(x => x.id === val), info = $('#remsinfo');
+          if (f) info.innerHTML = `<h2>Km ${R.km(f.fran)} till ${R.km(f.till)}</h2><p>Lagat ${f.lagade.length} ${f.lagade.length === 1 ? 'gång' : 'gånger'}${remsAr ? ' de senaste 5 åren' : ''}.</p><ul>${[...f.lagade].sort((a, b) => b.lagad_datum.localeCompare(a.lagad_datum)).map(l => `<li><a href="${lank('/karta/' + l.id)}" data-lank>${dag(l.lagad_datum)}${l.namn ? ', ' + esc(l.namn) : ''}</a></li>`).join('')}</ul>`;
+          else if (p) info.innerHTML = `<h2>${esc(p.namn || T[p.typ][0])}</h2><p>${[p.namn && T[p.typ][0], p.typ === 'arbete' && period(p), ...punkttext(p), K.lage([p.lat, p.lon])].filter(Boolean).map(esc).join('<br>')}</p>${p.beskrivning ? `<p>${esc(p.beskrivning).replace(/\n/g, '<br>')}</p>` : ''}${lankar(p)}`;
+          else info.innerHTML = lagade.length ? '<p>Klicka på en symbol eller en färgad ruta.</p>' : '<p>Rutorna får färg när ni markerar vägskador som lagade på kartan. Ni kan även lägga in äldre lagningar, med datumet då de gjordes.</p>';
+          const a = $('[data-remsandra]', info); if (a) a.onclick = () => { andraPlats = p.id; ga('/styrelserum-karta'); };
+        };
+        const rita = () => {
+          const grans = new Date(); grans.setFullYear(grans.getFullYear() - remsAr); const fran = remsAr ? grans.toLocaleDateString('sv-SE') : '';
+          falt = R.rutor(lagade.filter(p => p.lagad_datum >= fran), langd);
+          const d = { over, under, arbeten, falt, langd, esc }; $('#remsa').innerHTML = R.rita(d) + R.rita(d, true);
+          $('#remstext').textContent = `Lagningar per 200 meter${remsAr ? ', senaste 5 åren' : ', alla år'}:`;
+          const varst = falt.reduce((a, f, i) => f.lagade.length > (a < 0 ? 1 : falt[a].lagade.length) ? i : a, -1); visaVal(varst < 0 ? null : 'ruta-' + varst);
+        };
+        rita();
+        $('#remsar').onchange = () => { remsAr = +$('#remsar').value; rita(); };
+        const valj = e => { const g = e.target.closest('.val'); if (g) visaVal(g.dataset.val); };
+        $('#remsa').onclick = valj; $('#remsa').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); valj(e); } };
+        $('#skrivut').onclick = () => { const s = document.createElement('style'); s.textContent = '@page{size:A4 landscape;margin:12mm}'; document.head.append(s); addEventListener('afterprint', () => s.remove(), { once: true }); print(); };
       }];
     }),
     '/anmal-fel': async () => {
@@ -575,7 +615,7 @@
   const admin = async (flik, bygg) => {
     if (!api.anvandare()) { ga('/logga-in'); return null; }
     const [html, efter] = await bygg();
-    const flikar = [['Nyheter', '/styrelserum'], ['Ärenden', '/arenden'], ['Vägstatus', '/vagstatus'], ['Karta', '/styrelserum-karta'], ['Dokument', '/styrelserum-dokument'], ['Förtroendevalda', '/styrelserum-fortroendevalda'], ['Konto', '/konto']];
+    const flikar = [['Nyheter', '/styrelserum'], ['Ärenden', '/arenden'], ['Vägstatus', '/vagstatus'], ['Karta', '/styrelserum-karta'], ['Vägremsan', '/styrelserum-vagremsan'], ['Dokument', '/styrelserum-dokument'], ['Förtroendevalda', '/styrelserum-fortroendevalda'], ['Konto', '/konto']];
     return ['Styrelserum', `<div class="bredd" style="padding-bottom:88px"><div class="sidhuvud"><h1>Styrelserum</h1></div><nav class="flikar" aria-label="Styrelserum">${flikar.map(([n, v]) => `<a href="${lank(v)}" data-lank${n === flik ? ' aria-current="page"' : ''}>${n}</a>`).join('')}</nav>${html}</div>`, efter];
   };
   const saknas = () => ['Sidan finns inte', `<div class="bredd"><div class="sidhuvud"><h1>Sidan finns inte</h1><p>Den kan ha flyttats eller tagits bort. <a href="${lank('/nyheter')}" data-lank>Sök bland nyheterna</a> eller <a href="${lank('/')}" data-lank>gå till startsidan</a>.</p></div></div>`];
