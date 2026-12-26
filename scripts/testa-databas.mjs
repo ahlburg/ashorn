@@ -69,7 +69,9 @@ await prov('annan adress kan inte lägga in kartpunkt', 'nekad', 'authenticated'
 await prov('redaktör lägger in kartpunkt', 1, 'authenticated', 1, punkt);
 await prov('trumma med skick', 1, 'authenticated', 1, `insert into public.kartpunkter(typ,lat,lon,skick,ny_datum) values('trumma',58.87,17.5,'byt','2026-05-01')`);
 await prov('skick på mötesplats nekas', 'nekad', 'authenticated', 1, `insert into public.kartpunkter(typ,lat,lon,skick) values('mote',58.87,17.5,'bra')`);
-await prov('besökare ser kartpunkt', 2, 'anon', 0, 'select * from public.kartpunkter');
+await prov('annan adress ser inte trumman', 1, 'authenticated', 2, 'select * from public.kartpunkter');
+await prov('redaktör ser trumman', 2, 'authenticated', 1, 'select * from public.kartpunkter');
+await prov('besökare ser mötesplats men inte trumma', 1, 'anon', 0, 'select * from public.kartpunkter');
 const trad = `insert into public.risktrad(lat,lon,agare) values(58.87,17.5,'A')`;
 const tbild = `insert into storage.objects(bucket_id,name) values('risktrad','t.jpg')`;
 await prov('redaktör lägger in riskträd', 1, 'authenticated', 1, trad);

@@ -23,4 +23,4 @@ Felanmälan och dispens tas emot av funktionen `skicka-arende`, som granskar, sp
 Formulären skyddas av Cloudflare Turnstile. Den publika nyckeln ligger i `public/config.js` (`turnstileKey`), den hemliga i Supabase (`TURNSTILE_SECRET`). Sätt den publika först.
 
 ## Karta
-Vägens linje ligger i `public/karta.js` och kommer från OpenStreetMap, som också levererar kartbilderna. Mötesplatser, trummor och arbeten ligger i tabellen `kartpunkter` och ändras under Styrelserum, Karta.
+Vägens linje ligger i `public/karta.js` och kommer från OpenStreetMap, som också levererar kartbilderna. Mötesplatser, trummor och arbeten ligger i tabellen `kartpunkter` och ändras under Styrelserum, Karta. Trummor kan bara läsas av styrelsen.

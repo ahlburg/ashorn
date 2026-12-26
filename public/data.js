@@ -69,7 +69,7 @@
       loggaIn: async () => { inne = true; },
       loggaUt: async () => { inne = false; },
       bytLosenord: async () => {},
-      lista: async t => sortera(t, db[t]).filter(r => inne || r.publicerad !== false).map(r => ({ ...r })),
+      lista: async t => sortera(t, db[t]).filter(r => inne || r.publicerad !== false && r.typ !== 'trumma').map(r => ({ ...r })),
       spara: async (t, rad) => {
         if (rad.id) { const r = db[t].find(x => x.id === rad.id); return { ...Object.assign(r, rad) }; }
         const r = { ...rad, id: id(), skapad: new Date().toISOString() }; db[t].push(r); return { ...r };

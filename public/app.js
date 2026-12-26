@@ -111,6 +111,7 @@
   const kartikon = (t, skick) => `<svg class="kartikon" viewBox="0 0 30 30" aria-hidden="true">${window.KARTA.bild(t, skick)}</svg>`;
   /* Riskträd och vägskador ligger i en egen tabell som bara styrelsen kan läsa */
   const intern = t => window.KARTA.INTERNA.includes(t);
+  const markt = t => window.KARTA.STYRELSENS.includes(t) ? ', visas bara för styrelsen' : '';
   const risktraden = async () => {
     if (!api.anvandare()) return [];
     const alla = await api.lista('risktrad'), lagade = alla.filter(p => p.lagad_datum);
@@ -126,8 +127,9 @@
   };
   /* Kryssrutor per typ. Valet ligger kvar när man sparar eller byter karta */
   const dolda = new Set(['lagad']);
-  const kartfilter = alla => { const T = window.KARTA.TYPER; return `<div class="kartval" role="group" aria-label="Visa på kartan">${Object.keys(T).filter(t => alla.some(p => p.typ === t)).map(t => `<label class="kryss"><input type="checkbox" value="${t}"${dolda.has(t) ? '' : ' checked'}>${kartikon(t)}${T[t][1]} (${alla.filter(p => p.typ === t).length})${intern(t) ? ', visas bara för styrelsen' : ''}</label>`).join('')}</div>`; };
+  const kartfilter = alla => { const T = window.KARTA.TYPER; return `<div class="kartval" role="group" aria-label="Visa på kartan">${Object.keys(T).filter(t => alla.some(p => p.typ === t)).map(t => `<label class="kryss"><input type="checkbox" value="${t}"${dolda.has(t) ? '' : ' checked'}>${kartikon(t)}${T[t][1]} (${alla.filter(p => p.typ === t).length})${markt(t)}</label>`).join('')}</div>`; };
   const trumtext = p => [p.skick && 'Skick: ' + window.KARTA.SKICK[p.skick][0].toLowerCase(), p.ny_datum && 'Ny ' + dag(p.ny_datum)].filter(Boolean);
+  const skickforklaring = alla => alla.some(p => p.skick) ? `<p class="forklaring">Trummornas skick: ${Object.entries(window.KARTA.SKICK).map(([s, [n]]) => `<span>${kartikon('trumma', s)}${n}</span>`).join('')}</p>` : '';
   const aktuell = p => p.typ !== 'arbete' || !p.slutdatum || p.slutdatum >= idag();
   const pagar = p => p.typ === 'arbete' && aktuell(p) && !(p.startdatum > idag());
   const planerat = p => p.typ === 'arbete' && p.startdatum > idag();
@@ -254,7 +256,7 @@
       const alla = [...(await api.lista('kartpunkter')).filter(aktuell).map(p => ({ ...p, nyhet: nyheter.find(n => n.arbete_id === p.id) })), ...await risktraden()], T = window.KARTA.TYPER, typer = Object.keys(T).filter(t => alla.some(p => p.typ === t)), arbeten = alla.filter(p => p.typ === 'arbete');
       return ['Karta', `<div class="bredd" style="padding-bottom:88px"><div class="sidhuvud rubrik"><h1>Karta över vägen</h1>${api.anvandare() ? `<a class="knapp gul" href="${lank('/styrelserum-karta')}" data-lank>Ändra kartan</a>` : ''}</div>
         ${kartfilter(alla)}
-        <div class="karta" id="karta"></div>${alla.some(p => p.skick) ? `<p class="forklaring">Trummornas skick: ${Object.entries(window.KARTA.SKICK).map(([s, [n]]) => `<span>${kartikon('trumma', s)}${n}</span>`).join('')}</p>` : ''}${arbeten.length ? `<div class="arkiv"><h2>Vägarbeten</h2><ul class="nyheter">${arbeten.map(p => `<li><time>${esc(period(p))}</time><div><h3><a href="${lank('/karta/' + p.id)}" data-lank>${esc(p.namn || 'Vägarbete')}</a></h3><p>${esc([window.KARTA.lage([p.lat, p.lon]), p.beskrivning].filter(Boolean).join('. '))}</p>${p.nyhet ? `<p><a href="${lank('/nyheter/' + p.nyhet.slug)}" data-lank>Läs nyheten</a></p>` : ''}</div><div>${skylt('Vägarbete')}</div></li>`).join('')}</ul></div>` : ''}</div>`,
+        <div class="karta" id="karta"></div>${skickforklaring(alla)}${arbeten.length ? `<div class="arkiv"><h2>Vägarbeten</h2><ul class="nyheter">${arbeten.map(p => `<li><time>${esc(period(p))}</time><div><h3><a href="${lank('/karta/' + p.id)}" data-lank>${esc(p.namn || 'Vägarbete')}</a></h3><p>${esc([window.KARTA.lage([p.lat, p.lon]), p.beskrivning].filter(Boolean).join('. '))}</p>${p.nyhet ? `<p><a href="${lank('/nyheter/' + p.nyhet.slug)}" data-lank>Läs nyheten</a></p>` : ''}</div><div>${skylt('Vägarbete')}</div></li>`).join('')}</ul></div>` : ''}</div>`,
         () => medKarta('#karta', k => {
           const lager = {}; let malet = null;
           typer.forEach(t => { lager[t] = window.L.layerGroup(alla.filter(p => p.typ === t).flatMap(p => { const r = ritaPunkt(p); if (p.id === fokus) malet = [p, r.at(-1)]; return r; })); if (fokus && malet?.[0].typ === t) { dolda.delete(t); $(`.kartval [value=${t}]`).checked = true; } if (!dolda.has(t)) lager[t].addTo(k); });
@@ -265,7 +267,7 @@
     },
     '/styrelserum-karta': () => admin('Karta', async () => {
       const alla = [...await api.lista('kartpunkter'), ...await risktraden()], T = window.KARTA.TYPER;
-      return [`<p style="max-width:70ch;margin-bottom:16px">Klicka på kartan för att lägga till en plats, eller på en befintlig för att ändra den. Står du vid vägen kan du använda telefonens position.</p><div class="knappar" style="margin-bottom:12px"><button class="knapp gul" id="harjag">Lägg till där jag står</button><span class="hjalp" id="posinfo" role="status"></span></div>${kartfilter(alla)}<div class="karta" id="karta"></div><div id="kform"></div>
+      return [`<p style="max-width:70ch;margin-bottom:16px">Klicka på kartan för att lägga till en plats, eller på en befintlig för att ändra den. Står du vid vägen kan du använda telefonens position.</p><div class="knappar" style="margin-bottom:12px"><button class="knapp gul" id="harjag">Lägg till där jag står</button><span class="hjalp" id="posinfo" role="status"></span></div>${kartfilter(alla)}<div class="karta" id="karta"></div>${skickforklaring(alla)}<div id="kform"></div>
         <ul class="rader">${alla.map(p => `<li data-typ="${p.typ}"${dolda.has(p.typ) ? ' hidden' : ''}><div class="kartrad">${kartikon(p.typ, p.skick)}<div><strong>${esc(p.namn || T[p.typ][0])}</strong><small>${esc([window.KARTA.lage([p.lat, p.lon]), p.typ === 'arbete' ? period(p) + (aktuell(p) ? '' : ', avslutat och dolt för besökare') : '', ...punkttext(p)].filter(Boolean).join(', '))}</small></div></div><div class="knappar"><button class="knapp liten" data-andra="${esc(p.id)}">Ändra</button>${bortknapp(p.id)}</div></li>`).join('') || '<li>Inga platser än.</li>'}</ul>`, () => {
         bortknappar(async id => { const p = alla.find(x => x.id === id), inre = intern(p.typ); await api.taBort(inre ? 'risktrad' : 'kartpunkter', id); if (inre && p.bilder.length) await api.taBortFil('risktrad', p.bilder).catch(e => console.error(e)); besked('Platsen är borttagen från kartan.'); });
         let lager = null, k = null, valjer = null, utkast = null, senast = 'mote';
@@ -277,7 +279,7 @@
           if (osparat && !varnad) { varnad = true; besked('Du har ändringar som inte är sparade. Klicka igen för att lämna dem.'); return; }
           osparat = !p.id; varnad = false; valjer = null; utkast = { ...p }; rita();
           $('#kform').innerHTML = `<form class="panel" id="kpform" style="margin-top:24px"><h2>${p.id ? 'Ändra plats' : 'Ny plats'}</h2><p class="hjalp">Dra i markeringen på kartan för att flytta den.</p>
-            <div class="par"><label>Typ<select id="ktyp">${Object.entries(T).filter(([t]) => t !== 'lagad').map(([t, [n]]) => `<option value="${t}"${t === p.typ ? ' selected' : ''}${p.id && intern(t) !== intern(p.typ) ? ' disabled' : ''}>${n}${intern(t) ? ', visas bara för styrelsen' : ''}</option>`).join('')}</select></label><label>Namn, frivilligt<input id="knamn" maxlength="120" value="${esc(p.namn)}"></label></div>
+            <div class="par"><label>Typ<select id="ktyp">${Object.entries(T).filter(([t]) => t !== 'lagad').map(([t, [n]]) => `<option value="${t}"${t === p.typ ? ' selected' : ''}${p.id && intern(t) !== intern(p.typ) ? ' disabled' : ''}>${n}${markt(t)}</option>`).join('')}</select></label><label>Namn, frivilligt<input id="knamn" maxlength="120" value="${esc(p.namn)}"></label></div>
             <label>Beskrivning, frivilligt<textarea id="kbeskr" rows="3" maxlength="1000">${esc(p.beskrivning)}</textarea></label>
             <div class="par" id="ktrumma"><label>Skick<select id="kskick"><option value="">Inte angivet</option>${Object.entries(window.KARTA.SKICK).map(([s, [n]]) => `<option value="${s}"${s === p.skick ? ' selected' : ''}>${n}</option>`).join('')}</select></label><label>Ny, datum för bytet<input id="kny" type="date" max="${idag()}" value="${esc(p.ny_datum || '')}"></label></div>
             <div id="ktrad"><label>Fastighetsägare<input id="kagare" maxlength="200" value="${esc(p.agare || '')}"></label>

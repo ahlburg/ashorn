@@ -29,3 +29,9 @@ alter table public.kartpunkter
   add column skick text check (skick in ('bra', 'daligt', 'byt')),
   add column ny_datum date,
   add check (typ = 'trumma' or (skick is null and ny_datum is null));
+
+-- Trummor visas bara för styrelsen.
+drop policy "läsa karta" on public.kartpunkter;
+create policy "besökare läser karta" on public.kartpunkter for select to anon using (typ <> 'trumma');
+create policy "inloggad läser karta" on public.kartpunkter for select to authenticated
+  using (typ <> 'trumma' or (select privat.ar_redaktor()));
