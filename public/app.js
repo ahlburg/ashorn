@@ -34,15 +34,17 @@
   const lank = vag => window.LIVE ? vag : '#' + (vag.slice(1).replace('/', '-') || 'start');
   const nuvarande = () => {
     if (window.LIVE) {
+      /* Delen hette tidigare Redigera */
+      if (/^\/redigera(?=[-/]|$)/.test(location.pathname)) history.replaceState(null, '', location.pathname.replace('/redigera', '/styrelserum'));
       const v = decodeURI(location.pathname).replace(/\/+$/, '') || '/';
       const gammal = v.match(/^\/\d{4}\/\d\d\/\d\d\/(.+)$/);
       if (gammal) return '/nyheter/' + gammal[1];
       return { '/blog': '/nyheter', '/nedladdningar': '/dokument', '/wp-login.php': '/logga-in' }[v] || v;
     }
-    const h = location.hash.slice(1);
+    const h = location.hash.slice(1).replace(/^redigera(?=-|$)/, 'styrelserum');
     if (!h || h === 'start') return '/';
     if (sidor['/' + h]) return '/' + h;
-    const m = h.match(/^(nyheter|redigera|karta)-(.+)$/);
+    const m = h.match(/^(nyheter|styrelserum|karta)-(.+)$/);
     return m ? `/${m[1]}/${m[2]}` : '/' + h;
   };
   const ga = vag => { if (window.LIVE) { history.pushState(null, '', vag); visa(); } else if (location.hash === lank(vag)) visa(); else location.hash = lank(vag); };
@@ -250,7 +252,7 @@
     '/karta': async fokus => {
       const nyheter = (await api.lista('inlagg')).filter(p => p.publicerad && p.arbete_id);
       const alla = [...(await api.lista('kartpunkter')).filter(aktuell).map(p => ({ ...p, nyhet: nyheter.find(n => n.arbete_id === p.id) })), ...await risktraden()], T = window.KARTA.TYPER, typer = Object.keys(T).filter(t => alla.some(p => p.typ === t)), arbeten = alla.filter(p => p.typ === 'arbete');
-      return ['Karta', `<div class="bredd" style="padding-bottom:88px"><div class="sidhuvud rubrik"><h1>Karta över vägen</h1>${api.anvandare() ? `<a class="knapp gul" href="${lank('/redigera-karta')}" data-lank>Ändra kartan</a>` : ''}</div>
+      return ['Karta', `<div class="bredd" style="padding-bottom:88px"><div class="sidhuvud rubrik"><h1>Karta över vägen</h1>${api.anvandare() ? `<a class="knapp gul" href="${lank('/styrelserum-karta')}" data-lank>Ändra kartan</a>` : ''}</div>
         ${kartfilter(alla)}
         <div class="karta" id="karta"></div>${alla.some(p => p.skick) ? `<p class="forklaring">Trummornas skick: ${Object.entries(window.KARTA.SKICK).map(([s, [n]]) => `<span>${kartikon('trumma', s)}${n}</span>`).join('')}</p>` : ''}${arbeten.length ? `<div class="arkiv"><h2>Vägarbeten</h2><ul class="nyheter">${arbeten.map(p => `<li><time>${esc(period(p))}</time><div><h3><a href="${lank('/karta/' + p.id)}" data-lank>${esc(p.namn || 'Vägarbete')}</a></h3><p>${esc([window.KARTA.lage([p.lat, p.lon]), p.beskrivning].filter(Boolean).join('. '))}</p>${p.nyhet ? `<p><a href="${lank('/nyheter/' + p.nyhet.slug)}" data-lank>Läs nyheten</a></p>` : ''}</div><div>${skylt('Vägarbete')}</div></li>`).join('')}</ul></div>` : ''}</div>`,
         () => medKarta('#karta', k => {
@@ -261,7 +263,7 @@
           main.querySelectorAll('.kartval input').forEach(i => { i.onchange = () => { if (i.checked) { dolda.delete(i.value); lager[i.value].addTo(k); } else { dolda.add(i.value); lager[i.value].remove(); } }; });
         })];
     },
-    '/redigera-karta': () => admin('Karta', async () => {
+    '/styrelserum-karta': () => admin('Karta', async () => {
       const alla = [...await api.lista('kartpunkter'), ...await risktraden()], T = window.KARTA.TYPER;
       return [`<p style="max-width:70ch;margin-bottom:16px">Klicka på kartan för att lägga till en plats, eller på en befintlig för att ändra den. Står du vid vägen kan du använda telefonens position.</p><div class="knappar" style="margin-bottom:12px"><button class="knapp gul" id="harjag">Lägg till där jag står</button><span class="hjalp" id="posinfo" role="status"></span></div>${kartfilter(alla)}<div class="karta" id="karta"></div><div id="kform"></div>
         <ul class="rader">${alla.map(p => `<li data-typ="${p.typ}"${dolda.has(p.typ) ? ' hidden' : ''}><div class="kartrad">${kartikon(p.typ, p.skick)}<div><strong>${esc(p.namn || T[p.typ][0])}</strong><small>${esc([window.KARTA.lage([p.lat, p.lon]), p.typ === 'arbete' ? period(p) + (aktuell(p) ? '' : ', avslutat och dolt för besökare') : '', ...punkttext(p)].filter(Boolean).join(', '))}</small></div></div><div class="knappar"><button class="knapp liten" data-andra="${esc(p.id)}">Ändra</button>${bortknapp(p.id)}</div></li>`).join('') || '<li>Inga platser än.</li>'}</ul>`, () => {
@@ -407,7 +409,7 @@
               till.disabled = true; const u = a.uppgifter, q = u.position, inom = q && q.lat > 58.7 && q.lat < 59.1 && q.lon > 17.2 && q.lon < 17.8; let filer = [];
               try { filer = await Promise.all((await api.hemligaBilder('arenden', a.bilder)).map(async (x, i) => { const s = await fetch(x); if (!s.ok) throw new Error('bild ' + s.status); return new File([await s.blob()], `bild${i}.jpg`, { type: 'image/jpeg' }); })); }
               catch (e) { console.error(e); besked('Bilderna kunde inte hämtas och följer inte med.'); }
-              franArende = { typ: KARTTYP[u.feltyp], namn: (u.plats || '').slice(0, 120), beskrivning: u.beskrivning.slice(0, 1000), arende_id: a.id, filer, ...(inom && { lat: q.lat, lon: q.lon }) }; ga('/redigera-karta');
+              franArende = { typ: KARTTYP[u.feltyp], namn: (u.plats || '').slice(0, 120), beskrivning: u.beskrivning.slice(0, 1000), arende_id: a.id, filer, ...(inom && { lat: q.lat, lon: q.lon }) }; ga('/styrelserum-karta');
             };
             $('form', d).onsubmit = async e => { e.preventDefault(); try { const status = $('[data-status]', d).value, anteckning = $('[data-ant]', d).value.trim(); await api.spara('arenden', { id: a.id, status, anteckning }); Object.assign(a, { status, anteckning }); besked(`Ärende ${a.nummer} är sparat.`); rita(); raknaNya(); } catch (x) { console.error(x); besked(felText(x)); } }; });
           bortknappar(async id => { const a = alla.find(x => x.id === id); await api.taBort('arenden', id); if (a.bilder.length) await api.taBortFil('arenden', a.bilder).catch(e => console.error(e)); besked('Ärendet är borttaget.'); }); };
@@ -415,13 +417,13 @@
       }];
     }),
     '/logga-in': async () => {
-      if (api.anvandare()) { ga('/redigera'); return null; }
+      if (api.anvandare()) { ga('/styrelserum'); return null; }
       return ['Logga in', `<div class="bredd"><div class="sidhuvud"><h1>Logga in</h1><p>${api.demo ? 'I förhandsvisningen behövs inget lösenord. Tryck på knappen för att prova som styrelsen.' : 'För styrelsen. Logga in för att skriva inlägg och ladda upp dokument.'}</p></div><form class="panel smal" id="inlogg" style="padding-bottom:88px">${api.demo ? '' : '<label>E-postadress<input id="epost" type="email" autocomplete="username" required></label><label>Lösenord<input id="losen" type="password" autocomplete="current-password" required></label>'}<p class="fel" role="alert"></p><div><button class="knapp gul">${api.demo ? 'Prova som styrelsen' : 'Logga in'}</button></div></form></div>`,
-        () => formular('#inlogg', async () => { await api.loggaIn($('#epost')?.value.trim(), $('#losen')?.value); ga('/redigera'); })];
+        () => formular('#inlogg', async () => { await api.loggaIn($('#epost')?.value.trim(), $('#losen')?.value); ga('/styrelserum'); })];
     },
-    '/redigera': () => admin('Nyheter', async () => {
+    '/styrelserum': () => admin('Nyheter', async () => {
       const alla = await api.lista('inlagg');
-      return [`<a class="knapp gul" href="${lank('/nytt-inlagg')}" data-lank>Skriv nyhet</a><ul class="rader">${alla.map(p => `<li><div><strong>${esc(p.titel)}</strong><small>${dag(p.datum)}, ${esc(p.kategori)}${p.publicerad ? '' : ', utkast'}${p.fast ? ', visas överst' : ''}</small></div><div class="knappar"><a class="knapp liten" href="${lank('/redigera/' + p.slug)}" data-lank>Ändra</a>${bortknapp(p.id)}</div></li>`).join('')}</ul>`,
+      return [`<a class="knapp gul" href="${lank('/nytt-inlagg')}" data-lank>Skriv nyhet</a><ul class="rader">${alla.map(p => `<li><div><strong>${esc(p.titel)}</strong><small>${dag(p.datum)}, ${esc(p.kategori)}${p.publicerad ? '' : ', utkast'}${p.fast ? ', visas överst' : ''}</small></div><div class="knappar"><a class="knapp liten" href="${lank('/styrelserum/' + p.slug)}" data-lank>Ändra</a>${bortknapp(p.id)}</div></li>`).join('')}</ul>`,
         () => bortknappar(async id => {
           const bilder = p => [...p.innehall.matchAll(/\/public\/bilder\/([\w/.-]+)/g)].map(m => m[1]);
           const kvar = new Set(alla.filter(p => p.id !== id).flatMap(bilder)), bort = bilder(alla.find(p => p.id === id)).filter(b => !kvar.has(b));
@@ -429,12 +431,12 @@
           for (const b of bort) await api.taBortFil('bilder', b).catch(e => console.error(e));
           besked('Nyheten är borttagen.'); })];
     }),
-    '/redigera-dokument': () => admin('Dokument', async () => {
+    '/styrelserum-dokument': () => admin('Dokument', async () => {
       const alla = await api.lista('dokument');
       return [`<a class="knapp gul" href="${lank('/nytt-dokument')}" data-lank>Ladda upp dokument</a><ul class="rader">${alla.map(d => `<li><div><strong>${esc(d.titel)}</strong><small>${dag(d.datum)}, ${esc(d.kategori)}, ${esc(d.filnamn)}</small></div><div class="knappar">${bortknapp(d.id)}</div></li>`).join('') || '<li>Inga dokument än.</li>'}</ul>`,
         () => bortknappar(async id => { const d = alla.find(x => x.id === id); await api.taBort('dokument', id); await api.taBortFil('dokument', d.sokvag); besked('Dokumentet är borttaget.'); })];
     }),
-    '/redigera-fortroendevalda': () => admin('Förtroendevalda', async () => {
+    '/styrelserum-fortroendevalda': () => admin('Förtroendevalda', async () => {
       const alla = await api.lista('personer');
       return [`<button class="knapp gul" id="nyperson">Lägg till person</button><div id="personform"></div><ul class="rader">${alla.map(p => `<li><div><strong>${esc(p.namn)}</strong><small>${esc(p.roll)}</small></div><div class="knappar"><button class="knapp liten" data-andra="${esc(p.id)}">Ändra</button>${bortknapp(p.id)}</div></li>`).join('')}</ul>`, () => {
         $('#nyperson').onclick = () => personform({ grupp: 'Styrelse', ordning: Math.max(0, ...alla.map(p => p.ordning)) + 10 });
@@ -451,7 +453,7 @@
       <label>Fil<input id="dokfil" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png" required></label><p class="hjalp">PDF, Word, Excel eller bild, högst 25 MB. Dokumentet blir synligt för alla som besöker sidan.</p>
       <label>Titel<input id="doktitel" maxlength="200" required></label>
       <div class="par"><label>Typ<select id="doktyp">${val(DOKTYPER, 'Årsmöte')}</select></label><label>Datum<input id="dokdatum" type="date" value="${idag()}" required></label></div>
-      <p class="fel" role="alert"></p><div class="knappar"><button class="knapp gul">Ladda upp</button><a class="knapp" href="${lank('/redigera-dokument')}" data-lank>Avbryt</a></div></form>`, () => {
+      <p class="fel" role="alert"></p><div class="knappar"><button class="knapp gul">Ladda upp</button><a class="knapp" href="${lank('/styrelserum-dokument')}" data-lank>Avbryt</a></div></form>`, () => {
       $('#dokfil').onchange = e => { const f = e.target.files[0]; if (f && !$('#doktitel').value) $('#doktitel').value = f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '); };
       formular('#dokform', async () => {
         const f = $('#dokfil').files[0], a = f.name.split('.').pop().toLowerCase();
@@ -521,9 +523,9 @@
       <input type="file" id="bildfil" accept="image/*" hidden></div>
       <div class="redigera text" id="text" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="textetikett">${ren(p.innehall)}</div></div>
     <div><label>Vägarbete på kartan, frivilligt<select id="arbete"><option value="">Inget</option>${arbeten.map(a => `<option value="${esc(a.id)}"${a.id === p.arbete_id ? ' selected' : ''}>${esc([a.namn || 'Vägarbete', period(a), window.KARTA.lage([a.lat, a.lon])].filter(Boolean).join(', '))}</option>`).join('')}</select></label>
-      <p class="hjalp" style="margin-top:8px">Nyheten får en karta som visar var arbetet är. Finns det inte i listan? <a href="${lank('/redigera-karta')}" target="_blank">Lägg in det på kartan</a> och tryck sedan på <button type="button" class="textknapp" id="hamtaarb">uppdatera listan</button>.</p></div>
+      <p class="hjalp" style="margin-top:8px">Nyheten får en karta som visar var arbetet är. Finns det inte i listan? <a href="${lank('/styrelserum-karta')}" target="_blank">Lägg in det på kartan</a> och tryck sedan på <button type="button" class="textknapp" id="hamtaarb">uppdatera listan</button>.</p></div>
     <label class="kryss"><input type="checkbox" id="fast"${p.fast ? ' checked' : ''}>Visa överst på startsidan</label>
-    <p class="fel" role="alert"></p><div class="knappar"><button class="knapp gul" value="publicera">${p.id && p.publicerad ? 'Spara ändringar' : 'Publicera'}</button><button class="knapp" value="utkast">${p.id && p.publicerad ? 'Avpublicera' : 'Spara utkast'}</button><a class="knapp" href="${lank('/redigera')}" data-lank>Avbryt</a></div></form>`, () => {
+    <p class="fel" role="alert"></p><div class="knappar"><button class="knapp gul" value="publicera">${p.id && p.publicerad ? 'Spara ändringar' : 'Publicera'}</button><button class="knapp" value="utkast">${p.id && p.publicerad ? 'Avpublicera' : 'Spara utkast'}</button><a class="knapp" href="${lank('/styrelserum')}" data-lank>Avbryt</a></div></form>`, () => {
     const t = $('#text'); let omrade = null;
     $('#hamtaarb').onclick = async () => { const s = $('#arbete'), nu = s.value; try { const nya = (await api.lista('kartpunkter')).filter(a => a.typ === 'arbete' && aktuell(a) && ![...s.options].some(o => o.value === a.id));
       nya.forEach(a => s.add(new Option([a.namn || 'Vägarbete', period(a), window.KARTA.lage([a.lat, a.lon])].filter(Boolean).join(', '), a.id))); s.value = nya.length ? nya.at(-1).id : nu; besked(nya.length ? 'Listan är uppdaterad.' : 'Det finns inga nya vägarbeten.'); } catch (e) { console.error(e); besked(felText(e)); } };
@@ -564,35 +566,35 @@
       if (!slug) { const tagna = new Set((await api.lista('inlagg')).map(x => x.slug)), bas = slugga($('#titel').value); slug = bas; for (let i = 2; tagna.has(slug); i++) slug = bas + '-' + i; }
       const publicerad = knapp?.value !== 'utkast';
       await api.spara('inlagg', { ...(p.id && { id: p.id }), slug, titel: $('#titel').value.trim(), kategori: $('#kategori').value, datum: $('#datum').value, innehall, publicerad, fast: $('#fast').checked, arbete_id: $('#arbete').value || null });
-      osparat = false; besked(publicerad ? 'Nyheten är publicerad.' : 'Utkastet är sparat. Bara inloggade ser det.'); ga(publicerad ? '/nyheter/' + slug : '/redigera');
+      osparat = false; besked(publicerad ? 'Nyheten är publicerad.' : 'Utkastet är sparat. Bara inloggade ser det.'); ga(publicerad ? '/nyheter/' + slug : '/styrelserum');
     });
   }]; };
 
   const admin = async (flik, bygg) => {
     if (!api.anvandare()) { ga('/logga-in'); return null; }
     const [html, efter] = await bygg();
-    const flikar = [['Nyheter', '/redigera'], ['Ärenden', '/arenden'], ['Vägstatus', '/vagstatus'], ['Karta', '/redigera-karta'], ['Dokument', '/redigera-dokument'], ['Förtroendevalda', '/redigera-fortroendevalda'], ['Konto', '/konto']];
-    return ['Redigera', `<div class="bredd" style="padding-bottom:88px"><div class="sidhuvud"><h1>Redigera sidan</h1></div><nav class="flikar" aria-label="Redigera">${flikar.map(([n, v]) => `<a href="${lank(v)}" data-lank${n === flik ? ' aria-current="page"' : ''}>${n}</a>`).join('')}</nav>${html}</div>`, efter];
+    const flikar = [['Nyheter', '/styrelserum'], ['Ärenden', '/arenden'], ['Vägstatus', '/vagstatus'], ['Karta', '/styrelserum-karta'], ['Dokument', '/styrelserum-dokument'], ['Förtroendevalda', '/styrelserum-fortroendevalda'], ['Konto', '/konto']];
+    return ['Styrelserum', `<div class="bredd" style="padding-bottom:88px"><div class="sidhuvud"><h1>Styrelserum</h1></div><nav class="flikar" aria-label="Styrelserum">${flikar.map(([n, v]) => `<a href="${lank(v)}" data-lank${n === flik ? ' aria-current="page"' : ''}>${n}</a>`).join('')}</nav>${html}</div>`, efter];
   };
   const saknas = () => ['Sidan finns inte', `<div class="bredd"><div class="sidhuvud"><h1>Sidan finns inte</h1><p>Den kan ha flyttats eller tagits bort. <a href="${lank('/nyheter')}" data-lank>Sök bland nyheterna</a> eller <a href="${lank('/')}" data-lank>gå till startsidan</a>.</p></div></div>`];
   const artikel = async slug => {
     const p = (await api.lista('inlagg')).find(x => x.slug === slug);
     if (!p) return saknas();
     const arb = p.arbete_id && (await api.lista('kartpunkter').catch(() => [])).find(a => a.id === p.arbete_id);
-    return [p.titel, `<article class="bredd artikel"><a href="${lank('/nyheter')}" data-lank>Alla nyheter</a><div class="meta">${skylt(p.kategori)}${p.publicerad ? '' : '<span class="skylt utkast">Utkast</span>'}<time datetime="${esc(p.datum)}">${dag(p.datum)}</time>${api.anvandare() ? `<a href="${lank('/redigera/' + p.slug)}" data-lank>Ändra nyheten</a>` : ''}</div><h1>${esc(p.titel)}</h1><div class="text">${stycka(ren(p.innehall))}</div>${arb ? `<section class="arbetskarta"><h2>${esc(arb.namn || 'Här är vägarbetet')}</h2><p>${esc([period(arb) + (aktuell(arb) ? '' : ', avslutat'), window.KARTA.lage([arb.lat, arb.lon])].filter(Boolean).join('. '))}</p><div class="karta liten-karta" id="arbetskarta"></div>${aktuell(arb) ? `<p><a href="${lank('/karta/' + arb.id)}" data-lank>Visa på stora kartan</a></p>` : ''}</section>` : ''}</article>`,
+    return [p.titel, `<article class="bredd artikel"><a href="${lank('/nyheter')}" data-lank>Alla nyheter</a><div class="meta">${skylt(p.kategori)}${p.publicerad ? '' : '<span class="skylt utkast">Utkast</span>'}<time datetime="${esc(p.datum)}">${dag(p.datum)}</time>${api.anvandare() ? `<a href="${lank('/styrelserum/' + p.slug)}" data-lank>Ändra nyheten</a>` : ''}</div><h1>${esc(p.titel)}</h1><div class="text">${stycka(ren(p.innehall))}</div>${arb ? `<section class="arbetskarta"><h2>${esc(arb.namn || 'Här är vägarbetet')}</h2><p>${esc([period(arb) + (aktuell(arb) ? '' : ', avslutat'), window.KARTA.lage([arb.lat, arb.lon])].filter(Boolean).join('. '))}</p><div class="karta liten-karta" id="arbetskarta"></div>${aktuell(arb) ? `<p><a href="${lank('/karta/' + arb.id)}" data-lank>Visa på stora kartan</a></p>` : ''}</section>` : ''}</article>`,
       arb && (() => medKarta('#arbetskarta', k => { const L = window.L, linje = arb.till_lat ? window.KARTA.stracka([arb.lat, arb.lon], [arb.till_lat, arb.till_lon]) : [[arb.lat, arb.lon]]; ritaPunkt(arb).forEach(x => x.addTo(k)); k.fitBounds(L.latLngBounds(linje), { padding: [60, 60], maxZoom: 15, animate: false }); }))];
   };
 
-  /* Antal nya ärenden visas vid Redigera och Ärenden */
+  /* Antal nya ärenden visas vid Styrelserum och Ärenden */
   const raknaNya = async () => {
     if (!api.anvandare()) return;
     try { const n = (await api.lista('arenden')).filter(a => a.status === 'ny').length;
-      document.querySelectorAll(`#meny a[href="${lank('/redigera')}"], .flikar a[href="${lank('/arenden')}"]`).forEach(a => { $('.antal', a)?.remove(); if (n) a.insertAdjacentHTML('beforeend', ` <span class="antal" title="${n} nya ärenden">${n}</span>`); });
+      document.querySelectorAll(`#meny a[href="${lank('/styrelserum')}"], .flikar a[href="${lank('/arenden')}"]`).forEach(a => { $('.antal', a)?.remove(); if (n) a.insertAdjacentHTML('beforeend', ` <span class="antal" title="${n} nya ärenden">${n}</span>`); });
     } catch (e) { console.error(e); }
   };
   const ramen = vag => {
-    const punkter = [['Nyheter', '/nyheter'], ['Dokument', '/dokument'], ['Karta', '/karta'], ['Förtroendevalda', '/fortroendevalda'], ['Anmäl fel', '/anmal-fel'], api.anvandare() ? ['Redigera', '/redigera'] : ['Logga in', '/logga-in']];
-    const har = v => vag === v || vag.startsWith(v + '/') || (v === '/redigera' && /^\/(redigera|nytt|konto|arenden|vagstatus)/.test(vag));
+    const punkter = [['Nyheter', '/nyheter'], ['Dokument', '/dokument'], ['Karta', '/karta'], ['Förtroendevalda', '/fortroendevalda'], ['Anmäl fel', '/anmal-fel'], api.anvandare() ? ['Styrelserum', '/styrelserum'] : ['Logga in', '/logga-in']];
+    const har = v => vag === v || vag.startsWith(v + '/') || (v === '/styrelserum' && /^\/(styrelserum|nytt|konto|arenden|vagstatus)/.test(vag));
     $('#meny').innerHTML = punkter.map(([n, v]) => `<a href="${lank(v)}" data-lank${har(v) ? ' aria-current="page"' : ''}>${n}</a>`).join('') + (api.anvandare() ? '<button type="button" data-loggaut>Logga ut</button>' : '');
     $('.namn').href = lank('/');
     $('#fot').innerHTML = `<div><h2>Åshorns Samfällighetsförening</h2><p>Förvaltar Åshornsvägen, Trosa Tureholm ga:24.</p></div><div><h2>Kontakt</h2><p><a href="mailto:info@ashorn.se">info@ashorn.se</a></p></div><ul>${punkter.map(([n, v]) => `<li><a href="${lank(v)}" data-lank>${n}</a></li>`).join('')}</ul>`;
@@ -608,7 +610,7 @@
     const min = ++omgang, vag = nuvarande(); osparat = varnad = false;
     let ut;
     try {
-      const m = vag.match(/^\/(nyheter|redigera|karta)\/(.+)$/);
+      const m = vag.match(/^\/(nyheter|styrelserum|karta)\/(.+)$/);
       if (m && m[1] === 'nyheter') ut = await artikel(m[2]);
       else if (m && m[1] === 'karta') ut = await sidor['/karta'](m[2]);
       else if (m) { ut = await admin('Nyheter', async () => { const p = (await api.lista('inlagg')).find(x => x.slug === m[2]); return p ? inlaggsform(p) : ['<p class="tomt">Inlägget finns inte längre.</p>']; }); }
