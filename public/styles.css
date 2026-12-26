@@ -41,7 +41,11 @@ main:focus{outline:0}
 .valkommen p{max-width:36ch}
 .vagen{position:relative;background:var(--asfalt);color:#fff}
 .vagen::before{content:'';position:absolute;inset:11px 0 auto;height:5px;background:repeating-linear-gradient(90deg,#fff 0 46px,transparent 46px 92px)}
-.vagen a{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;color:#fff;text-decoration:none;padding:38px 0 24px;font-size:1.1rem}
+.vagen a{display:flex;align-items:center;gap:22px;color:#fff;text-decoration:none;font-size:1.1rem}
+.vagen .rad{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:38px 0 24px}
+.splash{position:relative;flex:none;width:128px;height:128px;margin:-43px 0 7px;display:grid;place-items:center;transform:rotate(-9deg)}
+.splash svg{position:absolute;inset:0;fill:var(--gul)}
+.splash b{position:relative;width:min-content;text-align:center;color:var(--asfalt);font-weight:900;font-size:1.28rem;line-height:1;padding-top:4px}
 .vagen a strong{font-weight:700;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
 .vagen a:hover strong{text-decoration-thickness:3px}.vagen time{color:#d5dadd;font-size:1rem}
 
@@ -137,6 +141,7 @@ form.panel{display:grid;gap:20px;max-width:760px}
  .del{padding-block:52px}
  .topp nav{gap:0 18px}.topp nav a{font-size:.97rem}
  .tavla .ram{padding:18px 18px 10px}
+ .splash{width:100px;height:100px;margin-block:-20px 4px}.splash b{font-size:1rem}.vagen a{gap:14px}
  .nyheter li{grid-template-columns:minmax(0,1fr)}.nyheter .skylt{justify-self:start}
  .filer a{grid-template-columns:48px minmax(0,1fr)}.filer a span{grid-column:2}
  .par{grid-template-columns:minmax(0,1fr)}
