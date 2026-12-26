@@ -41,6 +41,10 @@ main:focus{outline:0}
 .tavla::before{left:17%}.tavla::after{right:17%}
 .valkommen h1{font-size:clamp(1.9rem,3.5vw,2.75rem);margin-bottom:16px}
 .valkommen p{max-width:36ch}
+.valkommen{padding-bottom:150px}.valkommen .knappar{margin-top:20px}
+.vagstatus{background:#fff;border-radius:10px;padding:16px 18px 12px;margin-top:20px}.vagstatus>p{margin-top:8px}
+.lage{display:flex;align-items:center;gap:14px}.lage+.lage{margin-top:12px}.lage strong{font-size:1.2rem;line-height:1.2;display:block}.lage p{line-height:1.4}
+.marke{width:60px;height:60px;flex:none}.marke text{font-family:inherit}
 .vagen{position:relative;background:var(--asfalt);color:#fff}
 .vagen::before{content:'';position:absolute;inset:11px 0 auto;height:5px;background:repeating-linear-gradient(90deg,#fff 0 46px,transparent 46px 92px)}
 .vagen a{display:flex;align-items:center;gap:22px;color:#fff;text-decoration:none;font-size:1.1rem}
@@ -110,6 +114,14 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;margin:0;flex:none;acce
 .liten{min-height:44px;padding:10px 14px 7px;font-size:.95rem}
 form.panel{display:grid;gap:20px;max-width:760px}
 .par{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.akut{background:var(--gul);border-radius:8px;padding:14px 18px 10px}.akut a{color:inherit;font-weight:700;white-space:nowrap}
+.falla{position:absolute;left:-9999px}.panel h2{font-size:1.4rem;margin-top:12px}
+.transport{border:2px solid var(--linje);border-radius:8px;padding:16px;margin:0 0 16px;display:grid;gap:16px}.transport legend{font-weight:800;padding:0 6px}.transport .knapp{justify-self:start}
+.kryss.val{gap:14px;border-bottom:1px solid var(--linje);padding-bottom:12px;font-size:1.1rem}.kryss.val .marke{width:44px;height:44px}
+.antal{display:inline-block;background:var(--rod);color:#fff;border-radius:99px;font-size:.8rem;line-height:1;min-width:20px;text-align:center;padding:5px 6px 2px}
+.arende{border-bottom:1px solid var(--linje)}.arende summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:16px 0;cursor:pointer}.arende summary strong{flex:1 1 220px}.arende summary small{color:var(--mjuk);font-size:.95rem}
+.arende .innehall{padding:4px 0 28px}.arende dl{display:grid;grid-template-columns:130px minmax(0,1fr);gap:10px 18px;margin:0 0 20px}.arende dt{font-weight:700}.arende dd{margin:0;overflow-wrap:anywhere}
+.arendebilder{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:20px}.arendebilder img{height:180px;width:auto;border-radius:6px}
 .knappar{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 .hjalp{color:var(--mjuk);font-weight:400;font-size:.95rem}
 .fel{color:var(--rod);font-weight:700}
@@ -135,7 +147,7 @@ form.panel{display:grid;gap:20px;max-width:760px}
 
 @media(max-width:860px){
  .scen .bredd{grid-template-columns:minmax(0,1fr);gap:0;padding-top:28px;min-height:0;padding-bottom:0}
- .valkommen{order:-1;padding-bottom:28px}.valkommen p{max-width:52ch}.tavla{padding-bottom:84px}
+ .valkommen{order:-1;padding-bottom:28px}.valkommen .knapp{flex:1 1 auto;text-align:center}.valkommen p{max-width:52ch}.tavla{padding-bottom:84px}
  .scen .skog{height:150px}
  .folk{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 18px}
  .ovriga,.bra,.botten .bredd{grid-template-columns:minmax(0,1fr)}
@@ -147,7 +159,7 @@ form.panel{display:grid;gap:20px;max-width:760px}
  .splash{width:100px;height:100px;margin-block:-20px 4px}.splash b{font-size:1rem}.vagen a{gap:14px}
  .nyheter li{grid-template-columns:minmax(0,1fr)}.nyheter .skylt{justify-self:start}
  .filer a{grid-template-columns:48px minmax(0,1fr)}.filer a span{grid-column:2}
- .par{grid-template-columns:minmax(0,1fr)}
+ .par,.arende dl{grid-template-columns:minmax(0,1fr)}.arende dl{gap:2px}.arende dd{margin-bottom:10px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media print{.topp nav,.botten,.demo,.knapp{display:none}}

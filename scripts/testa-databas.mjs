@@ -2,7 +2,7 @@
 import { PGlite } from '@electric-sql/pglite';
 import { readFileSync } from 'node:fs';
 const db = new PGlite();
-await db.exec(`create role anon; create role authenticated;
+await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
 create schema auth; create table auth.users(id uuid primary key, email text, email_confirmed_at timestamptz);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('t.uid', true), '')::uuid $$;
 grant usage on schema auth to anon, authenticated;
@@ -17,6 +17,8 @@ insert into auth.users values
 ('00000000-0000-0000-0000-000000000004','x@ashorn.se.example.com',now());`);
 await db.exec(readFileSync('supabase/01_schema.sql', 'utf8'));
 await db.exec(readFileSync('supabase/02_innehall.sql', 'utf8'));
+await db.exec(readFileSync('supabase/03_arenden.sql', 'utf8'));
+await db.exec(`grant usage on schema public to anon, authenticated, service_role`);
 await db.exec(`insert into public.inlagg(slug,titel,publicerad) values('utkast','Utkast',false)`);
 let fel = 0;
 const som = async (roll, n, sql) => {
@@ -41,4 +43,21 @@ for (const [n, vem] of [[2, 'annan adress'], [3, 'obekräftad @ashorn.se'], [4, 
 await prov('besökare kan inte ladda upp', 'nekad', 'anon', 0, fil);
 await prov('redaktör kan ladda upp', 1, 'authenticated', 1, fil);
 await prov('redaktör kan ta bort', 1, 'authenticated', 1, `delete from public.inlagg where slug='b'`);
+const nytt = `select * from public.ny_arende('ip1','fel','A','','','{}','{}')`;
+await prov('besökare kan inte anropa ny_arende direkt', 'nekad', 'anon', 0, nytt);
+await prov('inloggad kan inte anropa ny_arende direkt', 'nekad', 'authenticated', 1, nytt);
+for (let i = 1; i <= 6; i++) await prov('server-funktionen sparar ärende ' + i, 1, 'service_role', 0, nytt);
+await prov('sjunde på en timme spärras', 'nekad', 'service_role', 0, nytt);
+await prov('annan avsändare går igenom', 1, 'service_role', 0, nytt.replace('ip1', 'ip2'));
+await prov('besökare kan inte läsa ärenden', 'nekad', 'anon', 0, 'select * from public.arenden');
+await prov('besökare kan inte skriva ärenden', 'nekad', 'anon', 0, `insert into public.arenden(typ) values('fel')`);
+await prov('annan adress ser inga ärenden', 0, 'authenticated', 2, 'select * from public.arenden');
+await prov('redaktör läser ärenden', 7, 'authenticated', 1, 'select * from public.arenden');
+await prov('redaktör ändrar status', 7, 'authenticated', 1, `update public.arenden set status='klar'`);
+await prov('redaktör kan inte ändra uppgifter', 'nekad', 'authenticated', 1, `update public.arenden set namn='X'`);
+await prov('besökare läser vägstatus', 1, 'anon', 0, 'select * from public.vagstatus');
+await prov('besökare ändrar inte vägstatus', 'nekad', 'anon', 0, `update public.vagstatus set text='x'`);
+await prov('annan adress ändrar inte vägstatus', 0, 'authenticated', 2, `update public.vagstatus set text='x'`);
+await prov('redaktör ändrar vägstatus', 1, 'authenticated', 1, `update public.vagstatus set begransningar='{vikt,arbete}'`);
+await prov('okänd status nekas', 'nekad', 'authenticated', 1, `update public.vagstatus set begransningar='{hej}'`);
 process.exit(fel ? 1 : 0);

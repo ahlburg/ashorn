@@ -6,7 +6,7 @@
     document.head.append(s);
   });
   const sortera = (t, rader) => [...rader].sort((a, b) =>
-    t === 'personer' ? a.ordning - b.ordning : b.datum.localeCompare(a.datum) || (b.skapad || '').localeCompare(a.skapad || ''));
+    t === 'personer' ? a.ordning - b.ordning : t === 'vagstatus' ? 0 : t === 'arenden' ? b.nummer - a.nummer : b.datum.localeCompare(a.datum) || (b.skapad || '').localeCompare(a.skapad || ''));
 
   const skarpt = async ({ supabaseUrl, supabaseKey }) => {
     await laddaSkript('vendor/supabase.js');
@@ -35,7 +35,15 @@
         ok(await sb.storage.from(hink).upload(sokvag, fil, { contentType: fil.type, cacheControl: '31536000' }));
         return { sokvag, url: sb.storage.from(hink).getPublicUrl(sokvag).data.publicUrl };
       },
-      taBortFil: async (hink, sokvag) => { ok(await sb.storage.from(hink).remove([sokvag])); },
+      taBortFil: async (hink, sokvag) => { ok(await sb.storage.from(hink).remove([sokvag].flat())); },
+      hemligaBilder: async sokvagar => sokvagar.length ? ok(await sb.storage.from('arenden').createSignedUrls(sokvagar, 3600)).map(x => x.signedUrl).filter(Boolean) : [],
+      skicka: async (data, bilder) => {
+        const f = new FormData(); f.append('data', JSON.stringify(data)); bilder.forEach(b => f.append('bild', b));
+        const r = await fetch(supabaseUrl + '/functions/v1/skicka-arende', { method: 'POST', headers: { apikey: supabaseKey }, body: f });
+        const s = await r.json().catch(() => ({}));
+        if (!r.ok) throw Object.assign(new Error(s.fel || 'fel'), { visa: s.fel });
+        return s.nummer;
+      },
       filadress: (hink, sokvag) => sb.storage.from(hink).getPublicUrl(sokvag).data.publicUrl,
     };
   };
@@ -47,7 +55,7 @@
       { titel: 'Kallelse till årsstämma 2022 med bilagor', kategori: 'Årsmöte', datum: '2022-06-19', filnamn: 'Kallelse.pdf', storlek: 0, sokvag: 'https://www.ashorn.se/wp-content/uploads/2022/06/Kallese-till-Arsstamma-2022-med-bilagor.pdf' },
       { titel: 'Årsstämma 2 juli 2022 (rättad)', kategori: 'Årsmöte', datum: '2022-06-19', filnamn: 'Arsstamma.pdf', storlek: 0, sokvag: 'https://www.ashorn.se/wp-content/uploads/2022/06/Arsstamma-220702-Rattad.pdf' },
       { titel: 'Intresseanmälan till 80-årsfesten', kategori: 'Övrigt', datum: '2022-05-09', filnamn: 'Intresseanmalan.pdf', storlek: 0, sokvag: 'https://www.ashorn.se/wp-content/uploads/2022/05/Intresseanmalan-till-Ashorn-Samfallighets-80-arsfest-2.pdf' },
-    ], ...structuredClone(window.DEMO) };
+    ], arenden: [], vagstatus: [{ begransningar: ['vikt'], text: 'Gäller tills vidare under tjällossningen.', uppdaterad: '2026-12-26T09:00:00Z' }], ...structuredClone(window.DEMO) };
     for (const t in db) db[t].forEach(r => { r.id = id(); });
     let inne = false;
     const somData = fil => new Promise((ok, fel) => { const l = new FileReader(); l.onload = () => ok(l.result); l.onerror = fel; l.readAsDataURL(fil); });
@@ -65,6 +73,12 @@
       taBort: async (t, i) => { db[t] = db[t].filter(r => r.id !== i); },
       laddaUpp: async (_h, fil) => { const url = await somData(fil); return { sokvag: url, url }; },
       taBortFil: async () => {},
+      hemligaBilder: async s => s,
+      skicka: async (data, bilder) => {
+        const { typ, namn, telefon, epost, ...uppgifter } = data;
+        const r = { id: id(), nummer: db.arenden.length + 1, typ, namn, telefon, epost, uppgifter, status: 'ny', anteckning: '', skapad: new Date().toISOString(), bilder: await Promise.all(bilder.map(somData)) };
+        db.arenden.push(r); return r.nummer;
+      },
       filadress: (_h, sokvag) => sokvag,
     };
   };

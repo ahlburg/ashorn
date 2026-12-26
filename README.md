@@ -3,7 +3,7 @@
 Webbplats för Åshorns Samfällighetsförening. Statiska filer i `public/`, databas, inloggning och fillagring i Supabase. Inget byggsteg.
 
 ## Driftsätta
-1. Skapa ett Supabase-projekt och kör `supabase/01_schema.sql` och sedan `supabase/02_innehall.sql`.
+1. Skapa ett Supabase-projekt och kör `supabase/01_schema.sql` och sedan `supabase/02_innehall.sql` och `supabase/03_arenden.sql`. Lägg ut funktionen i `supabase/functions/skicka-arende` utan JWT-krav.
 2. Stäng av nyregistrering under Authentication och låt "Confirm email" vara påslaget.
 3. Skriv projektets adress och publika nyckel i `public/config.js`. Med tomma värden körs sidan i demoläge.
 4. Koppla GitHub-repot till Cloudflare. `wrangler.jsonc` pekar ut mappen `public`.
@@ -16,3 +16,6 @@ Bara konton med en bekräftad adress `@ashorn.se` kan skriva. Skapa konton i Sup
 - Föreningens namn, medlemsantal, snöröjningskontakt och rutan "Bra att veta" ligger i `public/app.js`.
 - `npm run seed` bygger om `02_innehall.sql` och `demo.js` från `content/`.
 - `npm test` provar databasens behörigheter lokalt.
+
+## Ärenden
+Felanmälan och dispens tas emot av funktionen `skicka-arende`, som granskar, spärrar massutskick och sparar i tabellen `arenden`. Mejl till styrelsen skickas via Resend när hemligheterna `RESEND_API_KEY` och `MEJL_FRAN` finns i Supabase. Mottagarna står överst i funktionen.
