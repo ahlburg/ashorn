@@ -23,3 +23,9 @@ create policy "skapa kartpunkt" on public.kartpunkter for insert to authenticate
 create policy "ändra kartpunkt" on public.kartpunkter for update to authenticated
   using ((select privat.ar_redaktor())) with check ((select privat.ar_redaktor()));
 create policy "ta bort kartpunkt" on public.kartpunkter for delete to authenticated using ((select privat.ar_redaktor()));
+
+-- Skick och bytesdatum, bara för trummor.
+alter table public.kartpunkter
+  add column skick text check (skick in ('bra', 'daligt', 'byt')),
+  add column ny_datum date,
+  add check (typ = 'trumma' or (skick is null and ny_datum is null));

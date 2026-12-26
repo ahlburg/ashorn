@@ -65,5 +65,7 @@ const punkt = `insert into public.kartpunkter(typ,lat,lon) values('mote',58.87,1
 await prov('besökare kan inte lägga in kartpunkt', 'nekad', 'anon', 0, punkt);
 await prov('annan adress kan inte lägga in kartpunkt', 'nekad', 'authenticated', 2, punkt);
 await prov('redaktör lägger in kartpunkt', 1, 'authenticated', 1, punkt);
-await prov('besökare ser kartpunkt', 1, 'anon', 0, 'select * from public.kartpunkter');
+await prov('trumma med skick', 1, 'authenticated', 1, `insert into public.kartpunkter(typ,lat,lon,skick,ny_datum) values('trumma',58.87,17.5,'byt','2026-05-01')`);
+await prov('skick på mötesplats nekas', 'nekad', 'authenticated', 1, `insert into public.kartpunkter(typ,lat,lon,skick) values('mote',58.87,17.5,'bra')`);
+await prov('besökare ser kartpunkt', 2, 'anon', 0, 'select * from public.kartpunkter');
 process.exit(fel ? 1 : 0);

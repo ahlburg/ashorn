@@ -8,6 +8,9 @@
     arbete: ['Vägarbete', 'Vägarbeten', '<path d="M15 3 28 26H2z" fill="#ffcb05" stroke="#c4161c" stroke-width="3.5" stroke-linejoin="round"/><path d="M13.7 11h2.6l-.6 7h-1.4z" fill="#2b2d30"/><circle cx="15" cy="21" r="1.6" fill="#2b2d30"/>'],
     annat: ['Övrigt', 'Övrigt', '<circle cx="15" cy="15" r="13" fill="#2b2d30" stroke="#fff" stroke-width="2"/><text x="15" y="21.5" text-anchor="middle" font-size="18" font-weight="800" fill="#fff">i</text>'],
   };
+  /* Trummans skick syns som färg i mitten av ringen */
+  const SKICK = { bra: ['Bra', '#1f7a4a'], daligt: ['Dåligt', '#f0a800'], byt: ['Behöver bytas', '#c4161c'] };
+  const bild = (typ, skick) => typ === 'trumma' && SKICK[skick] ? TYPER.trumma[2].replace('#0b57a4', SKICK[skick][1]) : TYPER[typ][2];
   const R = 6371008, rad = Math.PI / 180;
   const xy = ([la, lo]) => [lo * rad * Math.cos(58.873 * rad) * R, la * rad * R];
   const V = VAG.map(xy), LANGD = [0];
@@ -30,7 +33,7 @@
     const l = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'vendor/leaflet.css' }), s = Object.assign(document.createElement('script'), { src: 'vendor/leaflet.js', onload: () => ok(window.L), onerror: e => { laddar = null; fel(e); } });
     document.head.append(l, s);
   });
-  const ikon = typ => window.L.divIcon({ html: `<svg viewBox="0 0 30 30" aria-hidden="true">${TYPER[typ][2]}</svg>`, className: 'nal', iconSize: [30, 30], iconAnchor: [15, 15], popupAnchor: [0, -14] });
+  const ikon = (typ, skick) => window.L.divIcon({ html: `<svg viewBox="0 0 30 30" aria-hidden="true">${bild(typ, skick)}</svg>`, className: 'nal', iconSize: [30, 30], iconAnchor: [15, 15], popupAnchor: [0, -14] });
   const skapa = async ruta => {
     const L = await ladda(); if (!ruta.isConnected) return null;
     const k = L.map(ruta, { scrollWheelZoom: false, maxBounds: [[58.7, 17.2], [59.1, 17.8]], minZoom: 11 });
@@ -41,5 +44,5 @@
     k.fitBounds(L.latLngBounds(VAG), { padding: [24, 24] });
     return k;
   };
-  window.KARTA = { TYPER, skapa, ikon, lage, stracka };
+  window.KARTA = { TYPER, SKICK, bild, skapa, ikon, lage, stracka };
 }

@@ -57,7 +57,7 @@
       { titel: 'Intresseanmälan till 80-årsfesten', kategori: 'Övrigt', datum: '2022-05-09', filnamn: 'Intresseanmalan.pdf', storlek: 0, sokvag: 'https://www.ashorn.se/wp-content/uploads/2022/05/Intresseanmalan-till-Ashorn-Samfallighets-80-arsfest-2.pdf' },
     ], arenden: [], kartpunkter: [
       { typ: 'mote', namn: 'Exempel: mötesplats', beskrivning: '', lat: 58.8785, lon: 17.4962 }, { typ: 'mote', namn: 'Exempel: mötesplats', beskrivning: '', lat: 58.8677, lon: 17.5036 },
-      { typ: 'trumma', namn: 'Exempel: trumma', beskrivning: 'Bytt 2016.', lat: 58.8729, lon: 17.4991 },
+      { typ: 'trumma', namn: 'Exempel: trumma', beskrivning: '', lat: 58.8729, lon: 17.4991, skick: 'byt', ny_datum: '1994-07-01' }, { typ: 'trumma', namn: 'Exempel: ny trumma', beskrivning: '', lat: 58.8573, lon: 17.5165, skick: 'bra', ny_datum: '2026-05-20' },
       { typ: 'arbete', namn: 'Exempel: dikning', beskrivning: 'Kör försiktigt förbi maskinerna.', lat: 58.8636, lon: 17.5071, till_lat: 58.8604, till_lon: 17.5106, startdatum: '2026-12-20', slutdatum: '2027-01-31' },
     ], vagstatus: [{ begransningar: ['vikt'], text: 'Gäller tills vidare under tjällossningen.', uppdaterad: '2026-12-26T09:00:00Z' }], ...structuredClone(window.DEMO) };
     for (const t in db) db[t].forEach(r => { r.id = id(); });
