@@ -28,3 +28,10 @@ alter table public.risktrad
   add column typ text not null default 'trad' check (typ in ('trad', 'skada')),
   add check (typ = 'trad' or (agare = '' and not informerad));
 comment on table public.risktrad is 'Interna kartpunkter för styrelsen: riskträd (trad) och potthål/vägskador (skada).';
+
+-- Lagningsdatum för vägskador, och koppling till felanmälan.
+alter table public.risktrad
+  add column lagad_datum date,
+  add column arende_id uuid references public.arenden (id) on delete set null,
+  add check (typ = 'skada' or lagad_datum is null);
+create index risktrad_arende on public.risktrad (arende_id) where arende_id is not null;

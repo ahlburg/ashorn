@@ -75,6 +75,8 @@ const tbild = `insert into storage.objects(bucket_id,name) values('risktrad','t.
 await prov('redaktör lägger in riskträd', 1, 'authenticated', 1, trad);
 await prov('redaktör laddar upp trädbild', 1, 'authenticated', 1, tbild);
 await prov('redaktör lägger in vägskada', 1, 'authenticated', 1, `insert into public.risktrad(typ,lat,lon) values('skada',58.87,17.5)`);
+await prov('vägskada kan lagas', 1, 'authenticated', 1, `update public.risktrad set lagad_datum='2026-12-26' where typ='skada'`);
+await prov('träd kan inte lagas', 'nekad', 'authenticated', 1, `update public.risktrad set lagad_datum='2026-12-26' where typ='trad'`);
 await prov('besökare kan inte läsa riskträd', 'nekad', 'anon', 0, 'select * from public.risktrad');
 await prov('annan adress ser inga riskträd', 0, 'authenticated', 2, 'select * from public.risktrad');
 await prov('annan adress kan inte lägga in riskträd', 'nekad', 'authenticated', 2, trad);
