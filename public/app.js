@@ -149,8 +149,17 @@
   const hamtaPosition = (info, klar) => {
     info.textContent = 'Hämtar positionen.';
     if (!navigator.geolocation) { info.textContent = 'Din enhet kan inte visa positionen.'; return; }
-    navigator.geolocation.getCurrentPosition(p => { if (!info.isConnected) return; info.textContent = `Positionen är hämtad, med cirka ${Math.round(p.coords.accuracy)} meters noggrannhet.`; klar({ lat: +p.coords.latitude.toFixed(6), lon: +p.coords.longitude.toFixed(6) }); },
-      () => { info.textContent = 'Positionen gick inte att hämta. Tillåt platstjänster för sidan och försök igen.'; }, { enableHighAccuracy: true, timeout: 12000 });
+    const kartan = 'Markera platsen på kartan i stället.';
+    const fick = p => {
+      if (!info.isConnected) return;
+      const m = Math.round(p.coords.accuracy);
+      /* Datorer utan GPS gissar ofta på någon kilometer när. En sådan plats är värre än ingen. */
+      if (m > 500) { info.textContent = `Positionen är för osäker, cirka ${m < 1000 ? m + ' meter' : (m / 1000).toFixed(1).replace('.', ',') + ' km'} fel. Det är vanligt på datorer utan GPS. ${kartan}`; return; }
+      info.textContent = `Positionen är hämtad, med cirka ${m} meters noggrannhet.`; klar({ lat: +p.coords.latitude.toFixed(6), lon: +p.coords.longitude.toFixed(6) });
+    };
+    const fel = f => { console.warn('Position:', f.code, f.message); if (info.isConnected) info.textContent = (f.code === 1 ? 'Webbläsaren får inte använda din position. Kontrollera platstjänster både för sidan och i datorns eller telefonens inställningar. ' : 'Enheten kunde inte ta reda på var den är. Det är vanligt på datorer utan GPS. ') + kartan; };
+    /* Först GPS, sedan en grövre position om den inte finns */
+    navigator.geolocation.getCurrentPosition(fick, f => f.code === 1 ? fel(f) : navigator.geolocation.getCurrentPosition(fick, fel, { timeout: 15000, maximumAge: 60000 }), { enableHighAccuracy: true, timeout: 12000 });
   };
   /* Länkar från vägstatusen: vald nyhet, annars pågående arbeten på kartan (deras nyhet om den finns) */
   const statuslankar = (v, nyheter, punkter) => {
