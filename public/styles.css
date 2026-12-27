@@ -122,7 +122,7 @@ form.panel{display:grid;gap:20px;max-width:760px}
 .akut{background:var(--gul);border-radius:8px;padding:14px 18px 10px}.akut a{color:inherit;font-weight:700;white-space:nowrap}
 .falla{position:absolute;left:-9999px}.panel h2{font-size:1.4rem;margin-top:12px}
 .transport{border:2px solid var(--linje);border-radius:8px;padding:16px;margin:0 0 16px;display:grid;gap:16px}.transport legend{font-weight:800;padding:0 6px}.transport .knapp{justify-self:start}
-.kryss.val{gap:14px;border-bottom:1px solid var(--linje);padding-bottom:12px;font-size:1.1rem}.kryss.val .marke{width:44px;height:44px}
+.kryss.val{gap:14px;border-bottom:1px solid var(--linje);padding-bottom:12px;font-size:1.1rem}.statusrad>span{display:flex;gap:6px;flex:none}.statusrad .marke{width:40px;height:40px}.kryss.val .marke{width:44px;height:44px}
 .antal{display:inline-block;background:var(--rod);color:#fff;border-radius:99px;font-size:.8rem;line-height:1;min-width:20px;text-align:center;padding:5px 6px 2px}
 .arende{border-bottom:1px solid var(--linje)}.arende summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:16px 0;cursor:pointer}.arende summary strong{flex:1 1 220px}.arende summary small{color:var(--mjuk);font-size:.95rem}
 .arende .innehall{padding:4px 0 28px}.arende dl{display:grid;grid-template-columns:130px minmax(0,1fr);gap:10px 18px;margin:0 0 20px}.arende dt{font-weight:700}.arende dd{margin:0;overflow-wrap:anywhere}

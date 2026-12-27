@@ -172,11 +172,24 @@
     if (!v.begransningar.includes('arbete')) return [];
     return punkter.filter(pagar).slice(0, 3).map(a => { const n = nyheter.find(x => x.arbete_id === a.id && x.publicerad); return n ? ['/nyheter/' + n.slug, n.titel] : ['/karta/' + a.id, (a.namn || 'Vägarbetet') + ' på kartan']; });
   };
-  const statusskylt = (v, nyheter, punkter) => {
-    if (!v?.uppdaterad) return '';
-    const b = v.begransningar, tid = new Date(v.uppdaterad).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' });
-    const rader = b.length ? b.map(k => `<div class="lage">${marke(k)}<div><strong>${BEGRANSNINGAR[k][0]}</strong><p>${BEGRANSNINGAR[k][1]}</p></div></div>`).join('') : `<div class="lage">${marke('fri')}<div><strong>Inga begränsningar</strong><p>Vägen är öppen som vanligt.</p></div></div>`;
-    return `<section class="vagstatus" aria-label="Läget på vägen">${rader}${v.text ? `<p>${esc(v.text)}</p>` : ''}${statuslankar(v, nyheter, punkter).map(([l, t]) => `<p>Läs mer: <a href="${lank(l)}" data-lank>${esc(t)}</a></p>`).join('')}<p class="hjalp">Uppdaterat ${tid}</p></section>`;
+  /* Vägstatusen är en lista med begränsningar som har start och slut. Besökare får bara det som gäller av databasen */
+  const galler = b => new Date(b.fran) <= Date.now() && !(b.till && new Date(b.till) <= Date.now());
+  const klockslag = d => { const t = new Date(d); return t.toLocaleDateString('sv-SE', { day: 'numeric', month: 'long', ...(t.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) }) + ' kl. ' + t.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }).replace(':', '.'); };
+  const statusskylt = (v, lista, nyheter, punkter) => {
+    if (!lista || !(v?.uppdaterad || lista.length)) return '';
+    const nu = api.demo || api.anvandare() ? lista.filter(galler) : lista, slut = {};
+    nu.forEach(b => b.begransningar.forEach(k => { slut[k] = k in slut && !(slut[k] && b.till) ? null : k in slut && slut[k] > b.till ? slut[k] : b.till || null; }));
+    const typer = Object.keys(BEGRANSNINGAR).filter(k => k in slut), texter = [...new Set(nu.map(b => b.text).filter(Boolean))], lankar = new Map(nu.flatMap(b => statuslankar(b, nyheter, punkter)));
+    const tid = new Date(Math.max(...[v?.uppdaterad, ...nu.map(b => b.fran)].filter(Boolean).map(d => +new Date(d)))).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' });
+    const rader = typer.length ? typer.map(k => `<div class="lage">${marke(k)}<div><strong>${BEGRANSNINGAR[k][0]}</strong><p>${BEGRANSNINGAR[k][1]}${slut[k] ? ` Gäller till ${klockslag(slut[k])}.` : ''}</p></div></div>`).join('') : `<div class="lage">${marke('fri')}<div><strong>Inga begränsningar</strong><p>Vägen är öppen som vanligt.</p></div></div>`;
+    return `<section class="vagstatus" aria-label="Läget på vägen">${rader}${texter.map(t => `<p>${esc(t)}</p>`).join('')}${[...lankar].map(([l, t]) => `<p>Läs mer: <a href="${lank(l)}" data-lank>${esc(t)}</a></p>`).join('')}<p class="hjalp">Uppdaterat ${tid}</p></section>`;
+  };
+  /* Står sidan öppen när en begränsning börjar eller slutar ritas den om */
+  let vantaStatus = null;
+  const omritning = (lista, vag) => {
+    clearTimeout(vantaStatus);
+    const nasta = Math.min(...(lista || []).flatMap(b => [b.fran, b.till]).filter(Boolean).map(d => new Date(d) - Date.now()).filter(ms => ms > 0));
+    if (nasta < 2e9) vantaStatus = setTimeout(() => { if (nuvarande() === vag && !osparat) visa(true); }, nasta + 1500);
   };
   const vagchef = async () => (await api.lista('personer')).find(p => /vägchef/i.test(p.roll) && p.telefon);
   const ringrad = v => v ? `<p class="akut"><strong>Är det akut?</strong> Ring vägchefen ${esc(v.namn)}: <a href="${tel(v.telefon)}">${esc(v.telefon)}</a>. Vid fara för liv, ring 112.</p>` : '';
@@ -219,18 +232,18 @@
 
   const sidor = {
     '/': async () => {
-      const [ny, dok, folk, [lage], punkter] = await Promise.all([api.lista('inlagg'), api.lista('dokument'), api.lista('personer'), api.lista('vagstatus').catch(() => []), api.lista('kartpunkter').catch(() => [])]);
+      const [ny, dok, folk, [lage], punkter, granser] = await Promise.all([api.lista('inlagg'), api.lista('dokument'), api.lista('personer'), api.lista('vagstatus').catch(() => []), api.lista('kartpunkter').catch(() => []), api.lista('vagbegransningar').catch(e => { console.error(e); return null; })]);
       const ute = ny.filter(p => p.publicerad), forst = ute.find(p => p.fast) || ute[0];
       const bra = BRA.filter(b => ute.some(p => p.slug === b[0]));
       return ['', `<section class="scen">${skog()}<div class="bredd">
-        <div class="tavla"><div class="platta"><div class="ram"><b>Åshornsvägen</b><dl><div><dt>Viksnäs</dt><dd>5,2 km</dd></div><div><dt>Hållsnäs</dt><dd>6,4 km</dd></div></dl></div></div>${statusskylt(lage, ny, punkter)}</div>
+        <div class="tavla"><div class="platta"><div class="ram"><b>Åshornsvägen</b><dl><div><dt>Viksnäs</dt><dd>5,2 km</dd></div><div><dt>Hållsnäs</dt><dd>6,4 km</dd></div></dl></div></div>${statusskylt(lage, granser, ny, punkter)}</div>
         <div class="valkommen"><h1>Välkommen till Åshorns Samfällighet</h1><p>Vi sköter den enskilda vägen från Tureholm till Hållsnäs. Föreningen bildades 1942 och hade 153 medlemmar i december 2026.</p><div class="knappar"><a class="knapp" href="${lank('/anmal-fel')}" data-lank>Anmäl fel på vägen</a><a class="knapp" href="${lank('/dispens')}" data-lank>Ansök om dispens</a><a class="knapp" href="${lank('/karta')}" data-lank>Karta över vägen</a></div></div>
       </div></section>
       ${forst ? `<div class="vagen"><div class="bredd"><a href="${lank('/nyheter/' + forst.slug)}" data-lank><span class="splash"><svg viewBox="0 0 120 120" aria-hidden="true"><polygon points="60.0,1.0 69.4,12.9 82.6,5.5 86.7,20.1 101.7,18.3 99.9,33.3 114.5,37.4 107.1,50.6 119.0,60.0 107.1,69.4 114.5,82.6 99.9,86.7 101.7,101.7 86.7,99.9 82.6,114.5 69.4,107.1 60.0,119.0 50.6,107.1 37.4,114.5 33.3,99.9 18.3,101.7 20.1,86.7 5.5,82.6 12.9,69.4 1.0,60.0 12.9,50.6 5.5,37.4 20.1,33.3 18.3,18.3 33.3,20.1 37.4,5.5 50.6,12.9"/></svg><b>Senaste nytt!</b></span><span class="rad">${skylt(forst.kategori)}<strong>${esc(forst.titel)}</strong><time datetime="${esc(forst.datum)}">${dag(forst.datum)}</time></span></a></div></div>` : ''}
       <section class="del"><div class="bredd"><div class="rubrik"><h2>Fler nyheter</h2><div class="knappar">${skrivknapp()}<a href="${lank('/nyheter')}" data-lank>Alla nyheter</a></div></div><ul class="nyheter">${ute.filter(p => p !== forst).slice(0, 5).map(nyhetsrad).join('')}</ul></div></section>
       ${bra.length ? `<section class="del bla"><div class="bredd"><h2>Bra att veta för dig längs vägen</h2><div class="bra">${bra.map(b => `<a href="${lank('/nyheter/' + b[0])}" data-lank><h3>${b[1]}</h3><p>${b[2]}</p></a>`).join('')}</div></div></section>` : ''}
       ${dok.length ? `<section class="del"><div class="bredd"><div class="rubrik"><h2>Dokument</h2><a href="${lank('/dokument')}" data-lank>Alla dokument</a></div><ul class="filer">${dok.slice(0, 4).map(filrad).join('')}</ul></div></section>` : ''}
-      <section class="del gra"><div class="bredd"><div class="rubrik"><h2>Styrelsen</h2><a href="${lank('/fortroendevalda')}" data-lank>Alla förtroendevalda</a></div>${styrelsen(folk)}</div></section>`];
+      <section class="del gra"><div class="bredd"><div class="rubrik"><h2>Styrelsen</h2><a href="${lank('/fortroendevalda')}" data-lank>Alla förtroendevalda</a></div>${styrelsen(folk)}</div></section>`, () => omritning(granser, '/')];
     },
     '/nyheter': async () => {
       const alla = await api.lista('inlagg');
@@ -416,19 +429,48 @@
         transporter: [...lista.querySelectorAll('[data-transport]')].map(f => Object.fromEntries([...f.querySelectorAll('[data-f]')].map(i => [i.dataset.f, i.value.trim()]))), ...kontaktdata() }, [], 'Ansökan är skickad', 'Transporten får inte köra förrän styrelsen har godkänt den.'));
     }],
     '/vagstatus': () => admin('Vägstatus', async () => {
-      const [[v], inl] = await Promise.all([api.lista('vagstatus'), api.lista('inlagg')]);
-      const val20 = inl.filter((n, i) => n.publicerad && (i < 20 || n.id === v.nyhet_id));
-      return [`<h2 style="margin-bottom:8px">Läget på vägen</h2><p style="margin-bottom:20px">Visas på startsidan. ${v.uppdaterad ? 'Senast ändrat ' + new Date(v.uppdaterad).toLocaleString('sv-SE', { dateStyle: 'long', timeStyle: 'short' }) + '.' : 'Syns inte för besökare förrän du sparar första gången.'}</p><form class="panel" id="vform">
-        ${Object.entries(BEGRANSNINGAR).map(([k, [n]]) => `<label class="kryss val">${marke(k)}<input type="checkbox" name="b" value="${k}"${v.begransningar.includes(k) ? ' checked' : ''}>${n}</label>`).join('')}
-        <p class="hjalp">Kryssa inte i något om vägen är öppen som vanligt. Då står det "Inga begränsningar".</p>
-        <label>Mer information, frivilligt<input id="vtext" maxlength="300" value="${esc(v.text)}" placeholder="Till exempel Gäller från 27 mars tills vidare"></label>
-        <div><label>Länka till en nyhet, frivilligt<select id="vnyhet"><option value="">Ingen vald</option>${val20.map(n => `<option value="${esc(n.id)}"${n.id === v.nyhet_id ? ' selected' : ''}>${esc(n.titel)} (${dag(n.datum)})</option>`).join('')}</select></label><p class="hjalp" style="margin-top:8px">Väljer du ingen länkar skylten till de vägarbeten som pågår enligt kartan, om "Vägarbete pågår" är ikryssat.</p></div>
-        <p class="fel" role="alert"></p><div><button class="knapp gul">Spara vägstatus</button></div></form>`, () => {
-        main.querySelectorAll('[name=b]').forEach(i => { i.onchange = () => { if (!main.querySelector('[name=b]:checked')) $('#vnyhet').value = ''; }; });
-        formular('#vform', async () => {
-        await api.spara('vagstatus', { id: v.id, begransningar: [...main.querySelectorAll('[name=b]:checked')].map(i => i.value), text: $('#vtext').value.trim(), nyhet_id: $('#vnyhet').value || null, uppdaterad: new Date().toISOString() });
-        osparat = false; besked('Vägstatusen är sparad.'); ga('/');
-      }); }];
+      const [alla, inl] = await Promise.all([api.lista('vagbegransningar'), api.lista('inlagg')]);
+      const slutat = b => b.till && new Date(b.till) <= Date.now(), nu = alla.filter(galler), sedan = alla.filter(b => !slutat(b) && !galler(b)).sort((a, b) => new Date(a.fran) - new Date(b.fran)), forbi = alla.filter(slutat).sort((a, b) => new Date(b.till) - new Date(a.till));
+      const andrad = async () => api.spara('vagstatus', { id: (await api.lista('vagstatus'))[0].id, uppdaterad: new Date().toISOString() });
+      const namn = b => b.begransningar.map(k => BEGRANSNINGAR[k][0]).join(', ') || b.text;
+      const tider = b => slutat(b) ? `Gällde från ${klockslag(b.fran)} till ${klockslag(b.till)}` : galler(b) ? `Aktiverades ${klockslag(b.fran)}. ${b.till ? 'Avaktiveras ' + klockslag(b.till) : 'Gäller tills vidare'}` : `Aktiveras ${klockslag(b.fran)}. ${b.till ? 'Avaktiveras ' + klockslag(b.till) : 'Gäller sedan tills vidare'}`;
+      const rad = b => `<li><div class="kartrad statusrad"><span>${(b.begransningar.length ? b.begransningar : ['fri']).map(marke).join('')}</span><div><strong>${esc(namn(b))}</strong><small>${tider(b)}${b.text && b.begransningar.length ? '<br>' + esc(b.text) : ''}</small></div></div><div class="knappar">${galler(b) ? `<button class="knapp liten" data-avsluta="${esc(b.id)}">Avaktivera nu</button>` : ''}<button class="knapp liten" data-andra="${esc(b.id)}">Ändra</button>${bortknapp(b.id)}</div></li>`;
+      const grupp = (rubrik, l, tomt) => `<h2 style="margin-top:32px">${rubrik}</h2>${l.length ? `<ul class="rader" style="margin-top:4px">${l.map(rad).join('')}</ul>` : `<p>${tomt}</p>`}`;
+      return [`<p style="max-width:70ch;margin-bottom:16px">Skylten på startsidan visar det som gäller just nu. Du kan lägga in begränsningar i förväg, så aktiveras och avaktiveras de av sig själva.</p><button class="knapp gul" id="nystatus">Lägg till begränsning</button><div id="sform"></div>
+        ${grupp('Gäller nu', nu, 'Ingenting. Skylten visar "Inga begränsningar".')}${grupp('Planerat', sedan, 'Inget planerat.')}${forbi.length ? `<details style="margin-top:32px"><summary><strong>Tidigare (${forbi.length})</strong></summary><ul class="rader" style="margin-top:4px">${forbi.map(rad).join('')}</ul></details>` : ''}`, () => {
+        omritning(alla, '/vagstatus');
+        const lokal = d => { if (!d) return ''; const t = new Date(d); return new Date(t - t.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
+        const oppna = b => {
+          if (osparat && !varnad) { varnad = true; besked('Du har ändringar som inte är sparade. Klicka igen för att lämna dem.'); return; }
+          osparat = varnad = false;
+          const val20 = inl.filter((n, i) => n.publicerad && (i < 20 || n.id === b.nyhet_id));
+          $('#sform').innerHTML = `<form class="panel" id="vform" style="margin-top:24px"><h2>${b.id ? 'Ändra begränsning' : 'Ny begränsning'}</h2>
+            <div>${Object.entries(BEGRANSNINGAR).map(([k, [n]]) => `<label class="kryss val">${marke(k)}<input type="checkbox" name="b" value="${k}"${b.begransningar.includes(k) ? ' checked' : ''}>${n}</label>`).join('')}</div>
+            <div class="par"><label>Aktiveras<input id="vfran" type="datetime-local" max="2099-12-31T23:59" value="${lokal(b.fran)}"></label><label>Avaktiveras<input id="vtill" type="datetime-local" max="2099-12-31T23:59" value="${lokal(b.till)}"></label></div>
+            <p class="hjalp">Lämna "Aktiveras" tomt om det ska gälla direkt, och "Avaktiveras" tomt om det gäller tills vidare. Sluttiden visas på skylten.</p>
+            <label>Mer information, frivilligt<input id="vtext" maxlength="300" value="${esc(b.text)}" placeholder="Till exempel Ring vägchefen vid tunga transporter"></label>
+            <div><label>Länka till en nyhet, frivilligt<select id="vnyhet"><option value="">Ingen vald</option>${val20.map(n => `<option value="${esc(n.id)}"${n.id === b.nyhet_id ? ' selected' : ''}>${esc(n.titel)} (${dag(n.datum)})</option>`).join('')}</select></label><p class="hjalp" style="margin-top:8px">Väljer du ingen länkar skylten till de vägarbeten som pågår enligt kartan, om "Vägarbete pågår" är ikryssat.</p></div>
+            <p class="fel" role="alert"></p><div class="knappar"><button class="knapp gul">Spara</button><button type="button" class="knapp" id="vavbryt">Avbryt</button></div></form>`;
+          $('#vavbryt').onclick = () => { osparat = false; $('#sform').innerHTML = ''; };
+          $('#sform').scrollIntoView({ block: 'start' });
+          formular('#vform', async () => {
+            const val = [...main.querySelectorAll('[name=b]:checked')].map(i => i.value), text = $('#vtext').value.trim(), f = $('#vfran'), t = $('#vtill');
+            if (!val.length && !text) return 'Kryssa i minst en begränsning, eller skriv något under Mer information.';
+            if (f.validity.badInput || t.validity.badInput) return 'Fyll i både datum och klockslag.';
+            /* Oförändrad tid sparas som den var, med sekunder */
+            const tid = (falt, forut) => !falt.value ? null : forut && falt.value === lokal(forut) ? forut : new Date(falt.value).toISOString();
+            const fran = tid(f, b.fran) || new Date().toISOString(), till = tid(t, b.till);
+            if (till && new Date(till) <= new Date(fran)) return 'Tiden för "Avaktiveras" måste vara efter "Aktiveras".';
+            if (till && new Date(till) <= Date.now() && till !== b.till) return 'Tiden för "Avaktiveras" har redan passerat.';
+            const ny = await api.spara('vagbegransningar', { ...(b.id && { id: b.id }), begransningar: val, text, nyhet_id: $('#vnyhet').value || null, fran, till });
+            await andrad(); osparat = false; besked(galler(ny) ? 'Sparat. Det syns på startsidan nu.' : slutat(ny) ? 'Sparat.' : `Sparat. Det aktiveras ${klockslag(fran)}.`); visa();
+          });
+        };
+        $('#nystatus').onclick = () => oppna({ begransningar: [], text: '', nyhet_id: null, fran: null, till: null });
+        main.querySelectorAll('[data-andra]').forEach(k => { k.onclick = () => oppna(alla.find(x => x.id === k.dataset.andra)); });
+        main.querySelectorAll('[data-avsluta]').forEach(k => { k.onclick = async () => { k.disabled = true; try { await api.spara('vagbegransningar', { id: k.dataset.avsluta, till: new Date().toISOString() }); await andrad(); besked('Begränsningen är avaktiverad.'); visa(true); } catch (e) { k.disabled = false; besked(felText(e)); } }; });
+        bortknappar(async id => { await api.taBort('vagbegransningar', id); await andrad(); besked('Begränsningen är borttagen.'); });
+      }];
     }),
     '/arenden': () => admin('Ärenden', async () => {
       const [alla, paKarta] = await Promise.all([api.lista('arenden'), api.lista('risktrad')]);
