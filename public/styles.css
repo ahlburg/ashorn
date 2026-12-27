@@ -41,8 +41,8 @@ main:focus{outline:0}
 .scen .skog{position:absolute;inset:auto 0 0;width:100%;height:210px}
 .scen .bredd{position:relative;display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:56px;align-items:start;padding-top:52px;min-height:500px}
 .tavla{position:relative;padding-bottom:150px}
-.tavla .platta{position:relative;z-index:1;background:var(--gul);border-radius:18px;padding:9px}
-.tavla .ram{border:5px solid var(--rod);border-radius:11px;padding:24px 30px 16px}
+.tavla .platta{position:relative;z-index:1;background:var(--gul);border-radius:18px}
+.tavla .ram{border:8px solid var(--rod);border-radius:18px;padding:30px 36px 22px}
 .tavla b{display:block;font-weight:800;font-size:clamp(2rem,5.4vw,4.1rem);line-height:1;letter-spacing:-.02em;margin-bottom:16px}
 .tavla dl{margin:0;font-weight:700;font-size:clamp(1.25rem,2.8vw,2rem);line-height:1.35}
 .tavla dl div{display:flex;justify-content:space-between;gap:20px}.tavla dd{margin:0;font-variant-numeric:tabular-nums}
@@ -198,7 +198,7 @@ form.panel{display:grid;gap:20px;max-width:760px}
 @media(max-width:600px){
  .del{padding-block:52px}
  .topp nav :is(a,button){font-size:.84rem}
- .tavla .ram{padding:18px 18px 10px}
+ .tavla .ram{border-width:6px;padding:24px 24px 16px}
  .vagstatus{width:100%;padding:12px 14px 8px}.lage strong{font-size:1.1rem}
  .splash{width:100px;height:100px;margin-block:-20px 4px}.splash b{font-size:1rem}.vagen a{gap:14px}
  .nyheter li{grid-template-columns:minmax(0,1fr)}.nyheter .skylt{justify-self:start}
