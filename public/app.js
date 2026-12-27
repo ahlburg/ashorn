@@ -181,10 +181,20 @@
     const nu = api.demo || api.anvandare() ? lista.filter(galler) : lista.filter(b => !kommer(b)), slut = {};
     const snart = lista.filter(kommer).sort((a, b) => new Date(a.fran) - new Date(b.fran));
     nu.forEach(b => b.begransningar.forEach(k => { slut[k] = k in slut && !(slut[k] && b.till) ? null : k in slut && slut[k] > b.till ? slut[k] : b.till || null; }));
-    const typer = Object.keys(BEGRANSNINGAR).filter(k => k in slut), texter = [...new Set(nu.map(b => b.text).filter(Boolean))], lankar = new Map([...nu, ...snart.filter(b => b.nyhet_id).map(b => ({ ...b, begransningar: [] }))].flatMap(b => statuslankar(b, nyheter, punkter)));
+    const typer = Object.keys(BEGRANSNINGAR).filter(k => k in slut);
+    /* Text och länk står vid den begränsning de hör till. Nederst hamnar bara det som gäller allt på skylten */
+    const vid = {}, lagg = (k, b) => { const t = vid[k] ??= { texter: new Set(), lankar: new Map() }; if (b.text) t.texter.add(b.text); (b.lankar || []).forEach(([l, n]) => t.lankar.set(l, n)); };
+    nu.forEach(b => {
+      const lankar = statuslankar(b, nyheter, punkter), nyhet = lankar.some(([l]) => nyheter.some(n => n.id === b.nyhet_id && l === '/nyheter/' + n.slug)), allt = !b.begransningar.length || (typer.length > 1 && typer.every(k => b.begransningar.includes(k)));
+      (allt ? ['alla'] : b.begransningar).forEach(k => lagg(k, { text: b.text, lankar: nyhet && lankar }));
+      if (!nyhet) lagg('arbete', { lankar });
+    });
+    const lasmer = l => [...l].map(([a, t]) => `<p>Läs mer: <a href="${lank(a)}" data-lank>${esc(t)}</a></p>`).join('');
+    const extra = k => vid[k] ? [...vid[k].texter].map(t => `<p>${esc(t)}</p>`).join('') + lasmer(vid[k].lankar) : '';
     const tid = new Date(Math.max(...[v?.uppdaterad, ...nu.map(b => b.fran)].filter(Boolean).map(d => +new Date(d)))).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' });
-    const rader = typer.length ? typer.map(k => `<div class="lage">${marke(k)}<div><strong>${BEGRANSNINGAR[k][0]}</strong><p>${BEGRANSNINGAR[k][1]}${slut[k] ? ` Gäller till ${klockslag(slut[k])}.` : ''}</p></div></div>`).join('') : `<div class="lage">${marke('fri')}<div><strong>Inga begränsningar</strong><p>Vägen är öppen som vanligt.</p></div></div>`;
-    return `<section class="vagstatus" aria-label="Läget på vägen">${rader}${texter.map(t => `<p>${esc(t)}</p>`).join('')}${snart.length ? `<div class="snart"><strong>På gång</strong>${snart.map(b => `<p>Från ${klockslag(b.fran)}${b.till ? ' till ' + klockslag(b.till) : ''}: ${esc([b.begransningar.map(k => k === 'arbete' ? 'Vägarbete' : BEGRANSNINGAR[k][0]).map((t, i) => i ? t.toLowerCase() : t).join(', '), b.text].filter(Boolean).join('. '))}</p>`).join('')}</div>` : ''}${[...lankar].map(([l, t]) => `<p>Läs mer: <a href="${lank(l)}" data-lank>${esc(t)}</a></p>`).join('')}<p class="hjalp">Uppdaterat ${tid}</p></section>`;
+    const rader = typer.length ? typer.map(k => `<div class="lage">${marke(k)}<div><strong>${BEGRANSNINGAR[k][0]}</strong><p>${BEGRANSNINGAR[k][1]}${slut[k] ? ` Gäller till ${klockslag(slut[k])}.` : ''}</p>${extra(k)}</div></div>`).join('') : `<div class="lage">${marke('fri')}<div><strong>Inga begränsningar</strong><p>Vägen är öppen som vanligt.</p></div></div>`;
+    const kommande = b => `<p>Från ${klockslag(b.fran)}${b.till ? ' till ' + klockslag(b.till) : ''}: ${esc([b.begransningar.map(k => k === 'arbete' ? 'Vägarbete' : BEGRANSNINGAR[k][0]).map((t, i) => i ? t.toLowerCase() : t).join(', '), b.text].filter(Boolean).join('. '))}</p>${lasmer(statuslankar({ ...b, begransningar: [] }, nyheter, punkter))}`;
+    return `<section class="vagstatus" aria-label="Läget på vägen">${rader}${extra('alla')}${snart.length ? `<div class="snart"><strong>På gång</strong>${snart.map(kommande).join('')}</div>` : ''}<p class="hjalp">Uppdaterat ${tid}</p></section>`;
   };
   /* Står sidan öppen när en begränsning börjar eller slutar ritas den om */
   let vantaStatus = null;
