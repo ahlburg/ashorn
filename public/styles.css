@@ -58,11 +58,17 @@ main:focus{outline:0}
 .vagvisare a::before{inset:4px 5.2px 4px 4px;clip-path:polygon(0 0,calc(100% - 20.7px) 0,100% 50%,calc(100% - 20.7px) 100%,0 100%);background:#fff;border-radius:5px 0 0 5px}
 .vagvisare a::after{inset:7px 9.1px 7px 7px;clip-path:polygon(0 0,calc(100% - 18.2px) 0,100% 50%,calc(100% - 18.2px) 100%,0 100%);background:var(--bla);border-radius:3px 0 0 3px;transition:background-color .3s}
 .vagvisare i{display:grid;place-items:center;flex:none;width:34px;height:34px;margin:-2px 0 0 12px;border-radius:6px;background:var(--gul);color:var(--asfalt);box-shadow:inset 0 0 0 2.5px var(--rod)}.vagvisare .ikon{width:20px;height:20px;margin-top:-2px}
-.infoskylt::after{content:'';position:absolute;top:calc(100% + 4px);left:16%;right:16%;height:38px;border:solid #8d979c;border-width:0 11px}
-.infoskylt{position:relative;width:fit-content;margin:0 0 38px;padding:15px 24px 11px;border:4px solid var(--bla);border-radius:12px;background:var(--bla);box-shadow:inset 0 0 0 3px #fff;color:#fff;font-weight:800;font-size:clamp(1.25rem,2.6vw,1.75rem);line-height:1.2;letter-spacing:.03em;text-transform:uppercase}
-.infoskylt.gul{border-color:var(--gul);background:var(--gul);box-shadow:inset 0 0 0 4px var(--rod);color:var(--asfalt)}
-.infoskylt.gulrod{border-color:var(--rod);background:var(--gul);box-shadow:inset 0 0 0 2px var(--rod);color:var(--asfalt)}
-.infoskylt.svart{border-color:var(--asfalt);background:var(--asfalt)}
+.infoskylt{--h:68px;--kant:var(--bla);--linjen:#fff;--platta:var(--bla);--ute:4px;--inne:7px;--spets:.41;position:relative;width:fit-content;margin:0 0 38px;font-size:clamp(1.25rem,2.6vw,1.75rem);letter-spacing:.03em;text-transform:uppercase;color:#fff}
+.infoskylt::after{content:'';position:absolute;top:100%;left:16%;right:26%;height:38px;border:solid #8d979c;border-width:0 11px}
+/* Tre lager: kant, linje och platta. Spetsen krymper lika mycket som höjden så att linjen blir jämntjock */
+.infoskylt span{position:relative;isolation:isolate;display:flex;align-items:center;height:var(--h);padding:3px calc(var(--h)*var(--spets) + 16px) 0 26px;line-height:1;white-space:nowrap;background:var(--kant);border-radius:10px 0 0 10px;--d:calc(var(--h)*var(--spets))}
+.infoskylt span::before,.infoskylt span::after{content:'';position:absolute;z-index:-1;inset:var(--t) calc(var(--t)*1.293) var(--t) var(--t);--d:calc((var(--h) - 2*var(--t))*var(--spets))}
+.infoskylt span,.infoskylt span::before,.infoskylt span::after{clip-path:polygon(0 0,calc(100% - var(--d)) 0,100% 50%,calc(100% - var(--d)) 100%,0 100%)}
+.infoskylt span::before{--t:var(--ute);background:var(--linjen);border-radius:7px 0 0 7px}.infoskylt span::after{--t:var(--inne);background:var(--platta);border-radius:4px 0 0 4px}
+.infoskylt.gul{--kant:var(--gul);--linjen:var(--rod);--platta:var(--gul);--inne:8px;color:var(--asfalt)}
+.infoskylt.gulrod{--kant:var(--rod);--linjen:var(--rod);--platta:var(--gul);--inne:6px;color:var(--asfalt)}
+.infoskylt.svart{--kant:var(--asfalt);--platta:var(--asfalt)}
+@media(max-width:600px){.infoskylt{--h:58px}}
 /* Rubrikerna på startsidan står på linjen över innehållet. Får länken inte plats bredvid hamnar den ovanför */
 .skyltrad{display:flex;flex-wrap:wrap-reverse;justify-content:space-between;align-items:flex-start;gap:14px 24px}
 .skyltrad>:not(.infoskylt){margin-bottom:14px}.skyltrad a:not(.knapp){font-weight:600}.skyltrad .knappar{align-items:center;margin-top:0}
