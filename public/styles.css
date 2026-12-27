@@ -59,7 +59,11 @@ main:focus{outline:0}
 .vagvisare a::after{inset:7px 9.1px 7px 7px;clip-path:polygon(0 0,calc(100% - 18.2px) 0,100% 50%,calc(100% - 18.2px) 100%,0 100%);background:var(--bla);border-radius:3px 0 0 3px;transition:background-color .3s}
 .vagvisare i{display:grid;place-items:center;flex:none;width:34px;height:34px;margin:-2px 0 0 12px;border-radius:6px;background:var(--gul);color:var(--asfalt);box-shadow:inset 0 0 0 2.5px var(--rod)}.vagvisare .ikon{width:20px;height:20px;margin-top:-2px}
 .infoskylt::after{content:'';position:absolute;top:calc(100% + 4px);left:16%;right:16%;height:38px;border:solid #8d979c;border-width:0 11px}
-.infoskylt{position:relative;width:fit-content;margin:0 0 38px;padding:15px 24px 11px;border:4px solid var(--bla);border-radius:12px;background:var(--bla);box-shadow:inset 0 0 0 3px #fff;color:#fff;font-weight:800;font-size:clamp(1.25rem,2.6vw,1.75rem);line-height:1.2;letter-spacing:.03em}
+.infoskylt{position:relative;width:fit-content;margin:0 0 38px;padding:15px 24px 11px;border:4px solid var(--bla);border-radius:12px;background:var(--bla);box-shadow:inset 0 0 0 3px #fff;color:#fff;font-weight:800;font-size:clamp(1.25rem,2.6vw,1.75rem);line-height:1.2;letter-spacing:.03em;text-transform:uppercase}
+/* Rubrikerna på startsidan står på linjen över innehållet. Får länken inte plats bredvid hamnar den ovanför */
+.skyltrad{display:flex;flex-wrap:wrap-reverse;justify-content:space-between;align-items:flex-start;gap:14px 24px}
+.skyltrad>:not(.infoskylt){margin-bottom:14px}.skyltrad a:not(.knapp){font-weight:600}.skyltrad .knappar{align-items:center;margin-top:0}
+.skyltrad+.folk{border-top:3px solid var(--asfalt);padding-top:30px}
 .vagvisare a:focus-visible::before{background:var(--gul)}
 @media(hover:hover){.vagvisare a:hover,.vagvisare a:hover::after{background:#073866}}
 /* Tilläggsskylt på samma stolpar */
@@ -84,7 +88,7 @@ main:focus{outline:0}
 .skylt.historia{background:var(--brun);border-color:var(--brun)}
 .skylt.utkast{background:#fff;color:var(--mjuk);border:2px dashed var(--mjuk)}
 
-.del{padding-block:72px}.del.gra{background:var(--grus)}.del.bla{background:var(--bla);color:#fff}
+.del{padding-block:72px}.del.gra{background:var(--grus)}.del.bla{background:var(--bla);color:#fff;padding-block:48px 40px}
 .rubrik{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 24px;margin-bottom:28px}
 .rubrik a{font-weight:600}
 .nyheter{list-style:none;margin:0;padding:0;border-top:3px solid var(--asfalt)}
@@ -93,7 +97,7 @@ main:focus{outline:0}
 .nyheter h3 a{color:inherit;text-decoration:none}.nyheter h3 a:hover{text-decoration:underline}
 .arkiv h2{font-size:1.5rem;margin:44px 0 12px}
 
-.bra{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 56px;margin-top:28px}
+.bra{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 56px}
 .bra a{color:#fff;text-decoration:none;border-top:1px solid #ffffff73;padding:20px 0 24px}
 .bra h3{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px;margin-bottom:6px}.bra a:hover h3{text-decoration-thickness:3px}
 
