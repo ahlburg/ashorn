@@ -57,6 +57,7 @@ main:focus{outline:0}
 .vagvisare a::before,.vagvisare a::after{content:'';position:absolute;z-index:-1}
 .vagvisare a::before{inset:4px 5.2px 4px 4px;clip-path:polygon(0 0,calc(100% - 20.7px) 0,100% 50%,calc(100% - 20.7px) 100%,0 100%);background:#fff;border-radius:5px 0 0 5px}
 .vagvisare a::after{inset:7px 9.1px 7px 7px;clip-path:polygon(0 0,calc(100% - 18.2px) 0,100% 50%,calc(100% - 18.2px) 100%,0 100%);background:var(--bla);border-radius:3px 0 0 3px;transition:background-color .3s}
+.vagvisare i{display:grid;place-items:center;flex:none;width:34px;height:34px;margin:-2px 0 0 12px;border-radius:6px;background:var(--gul);color:var(--asfalt);box-shadow:inset 0 0 0 2.5px var(--rod)}.vagvisare .ikon{width:20px;height:20px;margin-top:-2px}
 .vagvisare a:focus-visible::before{background:var(--gul)}
 @media(hover:hover){.vagvisare a:hover,.vagvisare a:hover::after{background:#073866}}
 /* Tilläggsskylt på samma stolpar */
