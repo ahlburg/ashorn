@@ -60,7 +60,7 @@ main:focus{outline:0}
 .vagvisare i{display:grid;place-items:center;flex:none;width:34px;height:34px;margin:-2px 0 0 12px;border-radius:6px;background:var(--gul);color:var(--asfalt);box-shadow:inset 0 0 0 2.5px var(--rod)}.vagvisare .ikon{width:20px;height:20px;margin-top:-2px}
 .infoskylt::after{content:'';position:absolute;top:calc(100% + 4px);left:16%;right:16%;height:38px;border:solid #8d979c;border-width:0 11px}
 .infoskylt{position:relative;width:fit-content;margin:0 0 38px;padding:15px 24px 11px;border:4px solid var(--bla);border-radius:12px;background:var(--bla);box-shadow:inset 0 0 0 3px #fff;color:#fff;font-weight:800;font-size:clamp(1.25rem,2.6vw,1.75rem);line-height:1.2;letter-spacing:.03em;text-transform:uppercase}
-.infoskylt.gul{border-color:var(--gul);background:var(--gul);box-shadow:inset 0 0 0 3px var(--asfalt);color:var(--asfalt)}
+.infoskylt.gul{border-color:var(--gul);background:var(--gul);box-shadow:inset 0 0 0 4px var(--rod);color:var(--asfalt)}
 .infoskylt.gulrod{border-color:var(--rod);background:var(--gul);box-shadow:inset 0 0 0 2px var(--rod);color:var(--asfalt)}
 .infoskylt.svart{border-color:var(--asfalt);background:var(--asfalt)}
 /* Rubrikerna på startsidan står på linjen över innehållet. Får länken inte plats bredvid hamnar den ovanför */
@@ -113,7 +113,7 @@ main:focus{outline:0}
 .tomt{padding:26px;background:var(--grus);border-radius:8px;max-width:62ch}
 
 /* Personerna sitter på gula vägskyltar som den stora på startsidan */
-.personram{position:relative;background:var(--gul);border:6px solid var(--gul);border-radius:14px;box-shadow:inset 0 0 0 3px var(--asfalt);padding:20px 16px 16px}
+.personram{position:relative;background:var(--gul);border:6px solid var(--gul);border-radius:14px;box-shadow:inset 0 0 0 4px var(--rod);padding:20px 16px 16px}
 .personram.vit{background:#fff;border:3px solid var(--asfalt);box-shadow:none}
 .folk li::before{content:"";position:absolute;top:calc(100% + 6px);left:20%;right:20%;height:34px;border:solid #8f9699;border-width:0 9px}
 .folk{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:34px 24px;padding-bottom:34px}
