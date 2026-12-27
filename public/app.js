@@ -2,6 +2,7 @@
   const $ = (s, r = document) => r.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const KATEGORIER = ['Information', 'Viktbegränsning', 'Vägarbete', 'Årsmöte', 'Regler och ansvar', 'Historia'];
+  const DOK_START = 5; /* så många dokument visas på startsidan */
   const DOKTYPER = ['Årsmöte', 'Stadgar', 'Blanketter', 'Ekonomi', 'Karta och väg', 'Övrigt'];
   const GRUPPER = ['Styrelse', 'Valberedning', 'Revisorer'];
   const FILTYPER = { pdf: 'application/pdf', doc: 'application/msword', xls: 'application/vnd.ms-excel',
@@ -254,7 +255,7 @@
       ${forst ? `<div class="vagen"><div class="bredd"><a href="${lank('/nyheter/' + forst.slug)}" data-lank><span class="splash"><svg viewBox="0 0 120 120" aria-hidden="true"><polygon points="60.0,1.0 69.4,12.9 82.6,5.5 86.7,20.1 101.7,18.3 99.9,33.3 114.5,37.4 107.1,50.6 119.0,60.0 107.1,69.4 114.5,82.6 99.9,86.7 101.7,101.7 86.7,99.9 82.6,114.5 69.4,107.1 60.0,119.0 50.6,107.1 37.4,114.5 33.3,99.9 18.3,101.7 20.1,86.7 5.5,82.6 12.9,69.4 1.0,60.0 12.9,50.6 5.5,37.4 20.1,33.3 18.3,18.3 33.3,20.1 37.4,5.5 50.6,12.9"/></svg><b>Senaste nytt!</b></span><span class="rad">${skylt(forst.kategori)}<strong>${esc(forst.titel)}</strong><time datetime="${esc(forst.datum)}">${dag(forst.datum)}</time></span></a></div></div>` : ''}
       <section class="del"><div class="bredd"><div class="skyltrad"><h2 class="infoskylt gul"><span>Fler nyheter</span></h2><div class="knappar">${skrivknapp()}<a href="${lank('/nyheter')}" data-lank>Alla nyheter</a></div></div><ul class="nyheter">${ute.filter(p => p !== forst).slice(0, 5).map(nyhetsrad).join('')}</ul></div></section>
       ${bra.length ? `<div class="bredd"><h2 class="infoskylt"><span>Viktig information</span></h2></div><section class="del bla"><div class="bredd"><div class="bra">${bra.map(b => `<a href="${lank('/nyheter/' + b[0])}" data-lank><h3>${b[1]}</h3><p>${b[2]}</p></a>`).join('')}</div></div></section>` : ''}
-      ${dok.length ? `<section class="del"><div class="bredd"><div class="skyltrad"><h2 class="infoskylt svart"><span>Dokument</span></h2><a href="${lank('/dokument')}" data-lank>Alla dokument</a></div><ul class="filer">${dok.slice(0, 4).map(filrad).join('')}</ul></div></section>` : ''}
+      ${dok.length ? `<section class="del"><div class="bredd"><div class="skyltrad"><h2 class="infoskylt svart"><span>Dokument</span></h2><a href="${lank('/dokument')}" data-lank>Alla dokument</a></div><ul class="filer">${dok.slice(0, DOK_START).map(filrad).join('')}</ul>${dok.length > DOK_START ? `<p class="sefler"><a href="${lank('/dokument')}" data-lank>Se fler dokument…</a></p>` : ''}</div></section>` : ''}
       <section class="del gra"><div class="bredd"><div class="skyltrad"><h2 class="infoskylt gul"><span>Styrelsen</span></h2><a href="${lank('/fortroendevalda')}" data-lank>Alla förtroendevalda</a></div>${styrelsen(folk)}</div></section>`, () => omritning(granser, '/')];
     },
     '/nyheter': async () => {
@@ -532,8 +533,8 @@
     '/styrelserum-dokument': () => admin('Dokument', async () => {
       const alla = await api.lista('dokument');
       const pil = (d, steg, av) => `<button type="button" class="knapp liten pil" data-flytta="${esc(d.id)}" data-steg="${steg}" aria-label="Flytta ${steg < 0 ? 'upp' : 'ner'} ${esc(d.titel)}" title="Flytta ${steg < 0 ? 'upp' : 'ner'}"${av ? ' disabled' : ''}>${window.ikon(steg < 0 ? 'upp' : 'ner')}</button>`;
-      const rader = () => alla.map((d, i) => `${i === 4 ? '<li class="grans">Härunder: visas bara på sidan Dokument</li>' : ''}<li><div><strong>${esc(d.titel)}</strong><small>${dag(d.datum)}, ${esc(d.kategori)}, ${esc(d.filnamn)}</small></div><div class="knappar">${pil(d, -1, !i)}${pil(d, 1, i === alla.length - 1)}${bortknapp(d.id)}</div></li>`).join('') || '<li>Inga dokument än.</li>';
-      return [`<a class="knapp gul" href="${lank('/nytt-dokument')}" data-lank>Ladda upp dokument</a>${alla.length > 1 ? '<p class="hjalp" style="margin-top:16px;max-width:70ch">De fyra översta visas på startsidan, i den här ordningen. Flytta med pilarna, det sparas direkt. Sidan Dokument är fortfarande uppdelad efter typ.</p>' : ''}<ul class="rader" id="doklista">${rader()}</ul>`, () => {
+      const rader = () => alla.map((d, i) => `${i === DOK_START ? '<li class="grans">Härunder: visas bara på sidan Dokument</li>' : ''}<li><div><strong>${esc(d.titel)}</strong><small>${dag(d.datum)}, ${esc(d.kategori)}, ${esc(d.filnamn)}</small></div><div class="knappar">${pil(d, -1, !i)}${pil(d, 1, i === alla.length - 1)}${bortknapp(d.id)}</div></li>`).join('') || '<li>Inga dokument än.</li>';
+      return [`<a class="knapp gul" href="${lank('/nytt-dokument')}" data-lank>Ladda upp dokument</a>${alla.length > 1 ? '<p class="hjalp" style="margin-top:16px;max-width:70ch">De fem översta visas på startsidan, i den här ordningen. Flytta med pilarna, det sparas direkt. Sidan Dokument är fortfarande uppdelad efter typ.</p>' : ''}<ul class="rader" id="doklista">${rader()}</ul>`, () => {
         const ul = $('#doklista');
         /* Flyttningarna sparas i tur och ordning, så att snabba klick inte krockar */
         let ko = Promise.resolve(), fel = false;
