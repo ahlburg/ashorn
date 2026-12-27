@@ -22,6 +22,8 @@ await db.exec(readFileSync('supabase/04_karta.sql', 'utf8'));
 await db.exec(readFileSync('supabase/05_risktrad.sql', 'utf8'));
 await db.exec(readFileSync('supabase/06_nyhet_arbete.sql', 'utf8'));
 await db.exec(readFileSync('supabase/07_vagbegransningar.sql', 'utf8'));
+await db.exec(`insert into public.dokument(titel,sokvag,filnamn,datum) values('A','a','a.pdf','2026-01-01'),('B','b','b.pdf','2026-02-01')`);
+await db.exec(readFileSync('supabase/08_dokument_ordning.sql', 'utf8'));
 await db.exec(`grant usage on schema public to anon, authenticated, service_role`);
 await db.exec(`insert into public.inlagg(slug,titel,publicerad) values('utkast','Utkast',false)`);
 let fel = 0;
@@ -104,4 +106,8 @@ await prov('avslutad kan inte visas', 1, 'authenticated', 1, `update public.vagb
 await prov('besökare ser gällande och på gång', 2, 'anon', 0, 'select * from public.vagbegransningar');
 await prov('besökare tar inte bort begränsning', 'nekad', 'anon', 0, 'delete from public.vagbegransningar');
 await prov('redaktör tar bort begränsning', 3, 'authenticated', 1, 'delete from public.vagbegransningar');
+await prov('nyaste dokumentet fick första plats', 1, 'anon', 0, `select * from public.dokument where titel='B' and ordning=10`);
+await prov('besökare ändrar inte ordningen', 'nekad', 'anon', 0, 'update public.dokument set ordning=1');
+await prov('annan adress ändrar inte ordningen', 0, 'authenticated', 2, 'update public.dokument set ordning=1');
+await prov('redaktör ändrar ordningen', 2, 'authenticated', 1, 'update public.dokument set ordning=ordning+1');
 process.exit(fel ? 1 : 0);

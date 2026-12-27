@@ -15,5 +15,7 @@ window.IKONER = {
   'konto': 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M9 10a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M6.168 18.849a4 4 0 0 1 3.832 -2.849h4a4 4 0 0 1 3.834 2.855',
   'telefon': 'M5 4h4l2 5l-2.5 1.5a11 11 0 0 0 5 5l1.5 -2.5l5 2v4a2 2 0 0 1 -2 2a16 16 0 0 1 -15 -15a2 2 0 0 1 2 -2',
   'epost': 'M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10M3 7l9 6l9 -6',
+  'upp': 'M12 5l0 14M18 11l-6 -6M6 11l6 -6',
+  'ner': 'M12 5l0 14M18 13l-6 6M6 13l6 6',
 };
 window.ikon = k => `<svg class="ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="${window.IKONER[k]}"/></svg>`;

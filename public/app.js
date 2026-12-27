@@ -531,8 +531,28 @@
     }),
     '/styrelserum-dokument': () => admin('Dokument', async () => {
       const alla = await api.lista('dokument');
-      return [`<a class="knapp gul" href="${lank('/nytt-dokument')}" data-lank>Ladda upp dokument</a><ul class="rader">${alla.map(d => `<li><div><strong>${esc(d.titel)}</strong><small>${dag(d.datum)}, ${esc(d.kategori)}, ${esc(d.filnamn)}</small></div><div class="knappar">${bortknapp(d.id)}</div></li>`).join('') || '<li>Inga dokument än.</li>'}</ul>`,
-        () => bortknappar(async id => { const d = alla.find(x => x.id === id); await api.taBort('dokument', id); await api.taBortFil('dokument', d.sokvag); besked('Dokumentet är borttaget.'); })];
+      const pil = (d, steg, av) => `<button type="button" class="knapp liten pil" data-flytta="${esc(d.id)}" data-steg="${steg}" aria-label="Flytta ${steg < 0 ? 'upp' : 'ner'} ${esc(d.titel)}" title="Flytta ${steg < 0 ? 'upp' : 'ner'}"${av ? ' disabled' : ''}>${window.ikon(steg < 0 ? 'upp' : 'ner')}</button>`;
+      const rader = () => alla.map((d, i) => `${i === 4 ? '<li class="grans">Härunder: visas bara på sidan Dokument</li>' : ''}<li><div><strong>${esc(d.titel)}</strong><small>${dag(d.datum)}, ${esc(d.kategori)}, ${esc(d.filnamn)}</small></div><div class="knappar">${pil(d, -1, !i)}${pil(d, 1, i === alla.length - 1)}${bortknapp(d.id)}</div></li>`).join('') || '<li>Inga dokument än.</li>';
+      return [`<a class="knapp gul" href="${lank('/nytt-dokument')}" data-lank>Ladda upp dokument</a>${alla.length > 1 ? '<p class="hjalp" style="margin-top:16px;max-width:70ch">De fyra översta visas på startsidan, i den här ordningen. Flytta med pilarna, det sparas direkt. Sidan Dokument är fortfarande uppdelad efter typ.</p>' : ''}<ul class="rader" id="doklista">${rader()}</ul>`, () => {
+        const ul = $('#doklista');
+        /* Flyttningarna sparas i tur och ordning, så att snabba klick inte krockar */
+        let ko = Promise.resolve(), fel = false;
+        const koppla = () => {
+          bortknappar(async id => { await ko; const d = alla.find(x => x.id === id); await api.taBort('dokument', id); await api.taBortFil('dokument', d.sokvag); besked('Dokumentet är borttaget.'); });
+          ul.querySelectorAll('[data-flytta]').forEach(b => { b.onclick = () => {
+            const { flytta: id, steg } = b.dataset, i = alla.findIndex(d => d.id === id), till = i + +steg;
+            if (till < 0 || till >= alla.length) return;
+            alla.splice(till, 0, ...alla.splice(i, 1));
+            const andrade = alla.map((d, n) => [d, (n + 1) * 10]).filter(([d, o]) => d.ordning !== o).map(([d, o]) => { d.ordning = o; return { id: d.id, ordning: o }; });
+            ul.innerHTML = rader(); koppla();
+            const knappar = [...ul.querySelectorAll('[data-flytta]')].filter(k => k.dataset.flytta === id);
+            (knappar.find(k => k.dataset.steg === steg && !k.disabled) || knappar.find(k => !k.disabled))?.focus();
+            ko = ko.then(async () => { if (fel) return; for (const r of andrade) await api.spara('dokument', r); besked('Ordningen är sparad.'); })
+              .catch(e => { if (fel) return; fel = true; besked('Ordningen sparades inte. ' + felText(e)); if (nuvarande() === '/styrelserum-dokument') visa(true); });
+          }; });
+        };
+        koppla();
+      }];
     }),
     '/styrelserum-fortroendevalda': () => admin('Förtroendevalda', async () => {
       const alla = await api.lista('personer');
@@ -559,7 +579,7 @@
         if (f.size > 26214400) return 'Filen är större än 25 MB. Spara en mindre version och försök igen.';
         const { sokvag } = await api.laddaUpp('dokument', new File([f], 'fil.' + a, { type: FILTYPER[a] }), a);
         try {
-          await api.spara('dokument', { titel: $('#doktitel').value.trim(), kategori: $('#doktyp').value, datum: $('#dokdatum').value, sokvag, filnamn: f.name, storlek: f.size });
+          await api.spara('dokument', { titel: $('#doktitel').value.trim(), kategori: $('#doktyp').value, datum: $('#dokdatum').value, sokvag, filnamn: f.name, storlek: f.size, ordning: Math.min(10, ...(await api.lista('dokument')).map(d => d.ordning)) - 10 });
         } catch (e) { await api.taBortFil('dokument', sokvag).catch(() => {}); throw e; }
         osparat = false; besked('Dokumentet är uppladdat.'); ga('/dokument');
       });
