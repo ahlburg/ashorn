@@ -671,8 +671,8 @@
   const admin = async (flik, bygg) => {
     if (!api.anvandare()) { ga('/logga-in'); return null; }
     const [html, efter] = await bygg();
-    const flikar = [['Nyheter', '/styrelserum'], ['Ärenden', '/arenden'], ['Vägstatus', '/vagstatus'], ['Karta', '/styrelserum-karta'], ['Vägremsan', '/styrelserum-vagremsan'], ['Dokument', '/styrelserum-dokument'], ['Förtroendevalda', '/styrelserum-fortroendevalda'], ['Konto', '/konto']];
-    return ['Styrelserum', `<div class="bredd" style="padding-bottom:88px"><div class="sidhuvud"><h1>Styrelserum</h1></div><nav class="flikar" aria-label="Styrelserum">${flikar.map(([n, v]) => `<a href="${lank(v)}" data-lank${n === flik ? ' aria-current="page"' : ''}>${n}</a>`).join('')}</nav>${html}</div>`, efter];
+    const flikar = [['Nyheter', '/styrelserum', '/nyheter'], ['Ärenden', '/arenden', 'arenden'], ['Vägstatus', '/vagstatus', 'vagstatus'], ['Karta', '/styrelserum-karta', 'plats'], ['Vägremsan', '/styrelserum-vagremsan', 'vag'], ['Dokument', '/styrelserum-dokument', '/dokument'], ['Förtroendevalda', '/styrelserum-fortroendevalda', '/fortroendevalda'], ['Konto', '/konto', 'konto']];
+    return ['Styrelserum', `<div class="bredd" style="padding-bottom:88px"><div class="sidhuvud"><h1>Styrelserum</h1></div><nav class="flikar" aria-label="Styrelserum">${flikar.map(([n, v, i]) => `<a href="${lank(v)}" data-lank${n === flik ? ' aria-current="page"' : ''}>${window.ikon(i)}${n}</a>`).join('')}</nav>${html}</div>`, efter];
   };
   const saknas = () => ['Sidan finns inte', `<div class="bredd"><div class="sidhuvud"><h1>Sidan finns inte</h1><p>Den kan ha flyttats eller tagits bort. <a href="${lank('/nyheter')}" data-lank>Sök bland nyheterna</a> eller <a href="${lank('/')}" data-lank>gå till startsidan</a>.</p></div></div>`];
   const artikel = async slug => {
@@ -687,13 +687,14 @@
   const raknaNya = async () => {
     if (!api.anvandare()) return;
     try { const n = (await api.lista('arenden')).filter(a => a.status === 'ny').length;
-      document.querySelectorAll(`#meny a[href="${lank('/styrelserum')}"], .flikar a[href="${lank('/arenden')}"]`).forEach(a => { $('.antal', a)?.remove(); if (n) a.insertAdjacentHTML('beforeend', ` <span class="antal" title="${n} nya ärenden">${n}</span>`); });
+      document.querySelectorAll(`#meny a[href="${lank('/styrelserum')}"], .flikar a[href="${lank('/arenden')}"]`).forEach(a => { $('.antal', a)?.remove(); if (n) ($('i', a) || a).insertAdjacentHTML('beforeend', ` <span class="antal" title="${n} nya ärenden">${n}</span>`); });
     } catch (e) { console.error(e); }
   };
   const ramen = vag => {
     const punkter = [['Nyheter', '/nyheter'], ['Dokument', '/dokument'], ['Karta', '/karta'], ['Förtroendevalda', '/fortroendevalda'], ['Anmäl fel', '/anmal-fel'], api.anvandare() ? ['Styrelserum', '/styrelserum'] : ['Logga in', '/logga-in']];
     const har = v => vag === v || vag.startsWith(v + '/') || (v === '/styrelserum' && /^\/(styrelserum|nytt|konto|arenden|vagstatus)/.test(vag));
-    $('#meny').innerHTML = punkter.map(([n, v]) => `<a href="${lank(v)}" data-lank${har(v) ? ' aria-current="page"' : ''}>${n}</a>`).join('') + (api.anvandare() ? '<button type="button" data-loggaut>Logga ut</button>' : '');
+    $('#meny').innerHTML = punkter.map(([n, v]) => `<a href="${lank(v)}" data-lank${har(v) ? ' aria-current="page"' : ''}${v === '/anmal-fel' ? ' class="varna"' : ''}><i>${window.ikon(v)}</i>${n}</a>`).join('') + (api.anvandare() ? `<button type="button" class="tyst" data-loggaut><i>${window.ikon('ut')}</i>Logga ut</button>` : '');
+    $('#meny').dataset.antal = punkter.length + !!api.anvandare();
     $('.namn').href = lank('/');
     $('#fot').innerHTML = `<div><h2>Åshorns Samfällighetsförening</h2><p>Förvaltar Åshornsvägen, Trosa Tureholm ga:24.</p></div><div><h2>Kontakt</h2><p><a href="mailto:info@ashorn.se">info@ashorn.se</a></p></div><ul>${punkter.map(([n, v]) => `<li><a href="${lank(v)}" data-lank>${n}</a></li>`).join('')}</ul>`;
     raknaNya();
