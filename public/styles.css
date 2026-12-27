@@ -26,10 +26,10 @@ main:focus{outline:0}
 /* Lika breda platser ger samma avstånd mellan märkena oavsett textens längd */
 .topp nav{display:grid;grid-auto-flow:column;grid-auto-columns:96px;align-items:start;border-left:2px solid var(--linje)}
 .topp nav :is(a,button){display:grid;justify-items:center;align-content:start;gap:5px;font:inherit;font-weight:600;font-size:.9rem;line-height:1.2;color:inherit;text-decoration:none;white-space:nowrap;background:none;border:0;border-bottom:4px solid transparent;padding:4px 0 3px;cursor:pointer}
-.topp i{position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:7px;background:var(--bla);color:#fff;font-style:normal;transition:background-color .3s}.topp .ikon{width:27px;height:27px}
+.topp i{position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:7px;background:var(--bla);color:#fff;font-style:normal;transition:background-color .3s}.topp .ikon{width:27px;height:27px;transition:transform .3s}
 .topp nav .varna i{background:var(--gul);color:var(--asfalt);box-shadow:inset 0 0 0 3px var(--rod)}.topp nav .varna .ikon{width:24px;height:24px;margin-top:-2px}
 .topp nav .tyst i{background:var(--grus);color:var(--asfalt)}
-@media(hover:hover){.topp :is(a,button):hover i{background:#073866}.topp nav .varna:hover i{background:#e8b400}.topp nav .tyst:hover i{background:#cfd6d9}}
+@media(hover:hover){.topp :is(a,button):hover i{background:#073866}.topp :is(a,button):hover .ikon{transform:scale(1.18)}.topp nav .varna:hover i{background:#e8b400}.topp nav .tyst:hover i{background:#cfd6d9}}
 .topp nav a[aria-current]{border-color:var(--gul)}
 .topp nav a>span{text-align:center}.topp nav .delrad{display:block}
 @media(max-width:1199px){.topp nav{border-left:0;border-top:2px solid var(--linje);margin-top:8px;padding-top:10px;width:100%;grid-auto-columns:minmax(0,1fr)}}
