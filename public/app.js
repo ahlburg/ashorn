@@ -174,15 +174,17 @@
   };
   /* Vägstatusen är en lista med begränsningar som har start och slut. Besökare får bara det som gäller av databasen */
   const galler = b => new Date(b.fran) <= Date.now() && !(b.till && new Date(b.till) <= Date.now());
+  const kommer = b => b.visa_innan && new Date(b.fran) > Date.now();
   const klockslag = d => { const t = new Date(d); return t.toLocaleDateString('sv-SE', { day: 'numeric', month: 'long', ...(t.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) }) + ' kl. ' + t.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }).replace(':', '.'); };
   const statusskylt = (v, lista, nyheter, punkter) => {
     if (!lista || !(v?.uppdaterad || lista.length)) return '';
-    const nu = api.demo || api.anvandare() ? lista.filter(galler) : lista, slut = {};
+    const nu = api.demo || api.anvandare() ? lista.filter(galler) : lista.filter(b => !kommer(b)), slut = {};
+    const snart = lista.filter(kommer).sort((a, b) => new Date(a.fran) - new Date(b.fran));
     nu.forEach(b => b.begransningar.forEach(k => { slut[k] = k in slut && !(slut[k] && b.till) ? null : k in slut && slut[k] > b.till ? slut[k] : b.till || null; }));
-    const typer = Object.keys(BEGRANSNINGAR).filter(k => k in slut), texter = [...new Set(nu.map(b => b.text).filter(Boolean))], lankar = new Map(nu.flatMap(b => statuslankar(b, nyheter, punkter)));
+    const typer = Object.keys(BEGRANSNINGAR).filter(k => k in slut), texter = [...new Set(nu.map(b => b.text).filter(Boolean))], lankar = new Map([...nu, ...snart.filter(b => b.nyhet_id).map(b => ({ ...b, begransningar: [] }))].flatMap(b => statuslankar(b, nyheter, punkter)));
     const tid = new Date(Math.max(...[v?.uppdaterad, ...nu.map(b => b.fran)].filter(Boolean).map(d => +new Date(d)))).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' });
     const rader = typer.length ? typer.map(k => `<div class="lage">${marke(k)}<div><strong>${BEGRANSNINGAR[k][0]}</strong><p>${BEGRANSNINGAR[k][1]}${slut[k] ? ` Gäller till ${klockslag(slut[k])}.` : ''}</p></div></div>`).join('') : `<div class="lage">${marke('fri')}<div><strong>Inga begränsningar</strong><p>Vägen är öppen som vanligt.</p></div></div>`;
-    return `<section class="vagstatus" aria-label="Läget på vägen">${rader}${texter.map(t => `<p>${esc(t)}</p>`).join('')}${[...lankar].map(([l, t]) => `<p>Läs mer: <a href="${lank(l)}" data-lank>${esc(t)}</a></p>`).join('')}<p class="hjalp">Uppdaterat ${tid}</p></section>`;
+    return `<section class="vagstatus" aria-label="Läget på vägen">${rader}${texter.map(t => `<p>${esc(t)}</p>`).join('')}${snart.length ? `<div class="snart"><strong>På gång</strong>${snart.map(b => `<p>Från ${klockslag(b.fran)}${b.till ? ' till ' + klockslag(b.till) : ''}: ${esc([b.begransningar.map(k => k === 'arbete' ? 'Vägarbete' : BEGRANSNINGAR[k][0]).map((t, i) => i ? t.toLowerCase() : t).join(', '), b.text].filter(Boolean).join('. '))}</p>`).join('')}</div>` : ''}${[...lankar].map(([l, t]) => `<p>Läs mer: <a href="${lank(l)}" data-lank>${esc(t)}</a></p>`).join('')}<p class="hjalp">Uppdaterat ${tid}</p></section>`;
   };
   /* Står sidan öppen när en begränsning börjar eller slutar ritas den om */
   let vantaStatus = null;
@@ -433,7 +435,7 @@
       const slutat = b => b.till && new Date(b.till) <= Date.now(), nu = alla.filter(galler), sedan = alla.filter(b => !slutat(b) && !galler(b)).sort((a, b) => new Date(a.fran) - new Date(b.fran)), forbi = alla.filter(slutat).sort((a, b) => new Date(b.till) - new Date(a.till));
       const andrad = async () => api.spara('vagstatus', { id: (await api.lista('vagstatus'))[0].id, uppdaterad: new Date().toISOString() });
       const namn = b => b.begransningar.map(k => BEGRANSNINGAR[k][0]).join(', ') || b.text;
-      const tider = b => slutat(b) ? `Gällde från ${klockslag(b.fran)} till ${klockslag(b.till)}` : galler(b) ? `Aktiverades ${klockslag(b.fran)}. ${b.till ? 'Avaktiveras ' + klockslag(b.till) : 'Gäller tills vidare'}` : `Aktiveras ${klockslag(b.fran)}. ${b.till ? 'Avaktiveras ' + klockslag(b.till) : 'Gäller sedan tills vidare'}`;
+      const tider = b => slutat(b) ? `Gällde från ${klockslag(b.fran)} till ${klockslag(b.till)}` : galler(b) ? `Aktiverades ${klockslag(b.fran)}. ${b.till ? 'Avaktiveras ' + klockslag(b.till) : 'Gäller tills vidare'}` : `Aktiveras ${klockslag(b.fran)}. ${b.till ? 'Avaktiveras ' + klockslag(b.till) : 'Gäller sedan tills vidare'}${b.visa_innan ? '. Visas redan på skylten' : ''}`;
       const rad = b => `<li><div class="kartrad statusrad"><span>${(b.begransningar.length ? b.begransningar : ['fri']).map(marke).join('')}</span><div><strong>${esc(namn(b))}</strong><small>${tider(b)}${b.text && b.begransningar.length ? '<br>' + esc(b.text) : ''}</small></div></div><div class="knappar">${galler(b) ? `<button class="knapp liten" data-avsluta="${esc(b.id)}">Avaktivera nu</button>` : ''}<button class="knapp liten" data-andra="${esc(b.id)}">Ändra</button>${bortknapp(b.id)}</div></li>`;
       const grupp = (rubrik, l, tomt) => `<h2 style="margin-top:32px">${rubrik}</h2>${l.length ? `<ul class="rader" style="margin-top:4px">${l.map(rad).join('')}</ul>` : `<p>${tomt}</p>`}`;
       return [`<p style="max-width:70ch;margin-bottom:16px">Skylten på startsidan visar det som gäller just nu. Du kan lägga in begränsningar i förväg, så aktiveras och avaktiveras de av sig själva.</p><button class="knapp gul" id="nystatus">Lägg till begränsning</button><div id="sform"></div>
@@ -447,10 +449,12 @@
           $('#sform').innerHTML = `<form class="panel" id="vform" style="margin-top:24px"><h2>${b.id ? 'Ändra begränsning' : 'Ny begränsning'}</h2>
             <div>${Object.entries(BEGRANSNINGAR).map(([k, [n]]) => `<label class="kryss val">${marke(k)}<input type="checkbox" name="b" value="${k}"${b.begransningar.includes(k) ? ' checked' : ''}>${n}</label>`).join('')}</div>
             <div class="par"><label>Aktiveras<input id="vfran" type="datetime-local" max="2099-12-31T23:59" value="${lokal(b.fran)}"></label><label>Avaktiveras<input id="vtill" type="datetime-local" max="2099-12-31T23:59" value="${lokal(b.till)}"></label></div>
+            <label class="kryss" id="vinnanrad"><input type="checkbox" id="vinnan"${b.visa_innan ? ' checked' : ''}>Visa på skylten redan innan, under "På gång"</label>
             <p class="hjalp">Lämna "Aktiveras" tomt om det ska gälla direkt, och "Avaktiveras" tomt om det gäller tills vidare. Sluttiden visas på skylten.</p>
             <label>Mer information, frivilligt<input id="vtext" maxlength="300" value="${esc(b.text)}" placeholder="Till exempel Ring vägchefen vid tunga transporter"></label>
             <div><label>Länka till en nyhet, frivilligt<select id="vnyhet"><option value="">Ingen vald</option>${val20.map(n => `<option value="${esc(n.id)}"${n.id === b.nyhet_id ? ' selected' : ''}>${esc(n.titel)} (${dag(n.datum)})</option>`).join('')}</select></label><p class="hjalp" style="margin-top:8px">Väljer du ingen länkar skylten till de vägarbeten som pågår enligt kartan, om "Vägarbete pågår" är ikryssat.</p></div>
             <p class="fel" role="alert"></p><div class="knappar"><button class="knapp gul">Spara</button><button type="button" class="knapp" id="vavbryt">Avbryt</button></div></form>`;
+          const innan = () => { $('#vinnanrad').hidden = !($('#vfran').value && new Date($('#vfran').value) > Date.now()); }; $('#vfran').oninput = innan; innan();
           $('#vavbryt').onclick = () => { osparat = false; $('#sform').innerHTML = ''; };
           $('#sform').scrollIntoView({ block: 'start' });
           formular('#vform', async () => {
@@ -462,8 +466,8 @@
             const fran = tid(f, b.fran) || new Date().toISOString(), till = tid(t, b.till);
             if (till && new Date(till) <= new Date(fran)) return 'Tiden för "Avaktiveras" måste vara efter "Aktiveras".';
             if (till && new Date(till) <= Date.now() && till !== b.till) return 'Tiden för "Avaktiveras" har redan passerat.';
-            const ny = await api.spara('vagbegransningar', { ...(b.id && { id: b.id }), begransningar: val, text, nyhet_id: $('#vnyhet').value || null, fran, till });
-            await andrad(); osparat = false; besked(galler(ny) ? 'Sparat. Det syns på startsidan nu.' : slutat(ny) ? 'Sparat.' : `Sparat. Det aktiveras ${klockslag(fran)}.`); visa();
+            const ny = await api.spara('vagbegransningar', { ...(b.id && { id: b.id }), begransningar: val, text, nyhet_id: $('#vnyhet').value || null, fran, till, visa_innan: $('#vinnan').checked && new Date(fran) > Date.now() });
+            await andrad(); osparat = false; besked(galler(ny) ? 'Sparat. Det syns på startsidan nu.' : slutat(ny) ? 'Sparat.' : `Sparat. Det aktiveras ${klockslag(fran)}${ny.visa_innan ? ' och visas redan nu under På gång' : ''}.`); visa();
           });
         };
         $('#nystatus').onclick = () => oppna({ begransningar: [], text: '', nyhet_id: null, fran: null, till: null });

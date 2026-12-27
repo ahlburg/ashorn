@@ -99,6 +99,9 @@ await prov('tom begränsning nekas', 'nekad', 'authenticated', 1, `insert into p
 await prov('besökare ser bara det som gäller', 1, 'anon', 0, 'select * from public.vagbegransningar');
 await prov('annan adress ser bara det som gäller', 1, 'authenticated', 2, 'select * from public.vagbegransningar');
 await prov('redaktör ser alla begränsningar', 3, 'authenticated', 1, 'select * from public.vagbegransningar');
+await prov('planerad begränsning visas i förväg', 1, 'authenticated', 1, `update public.vagbegransningar set visa_innan=true where fran > now()`);
+await prov('avslutad kan inte visas', 1, 'authenticated', 1, `update public.vagbegransningar set visa_innan=true where till < now()`);
+await prov('besökare ser gällande och på gång', 2, 'anon', 0, 'select * from public.vagbegransningar');
 await prov('besökare tar inte bort begränsning', 'nekad', 'anon', 0, 'delete from public.vagbegransningar');
 await prov('redaktör tar bort begränsning', 3, 'authenticated', 1, 'delete from public.vagbegransningar');
 process.exit(fel ? 1 : 0);

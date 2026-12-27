@@ -43,7 +43,7 @@ main:focus{outline:0}
 .valkommen p{max-width:36ch}
 .valkommen{padding-bottom:150px}.valkommen .knappar{margin-top:20px}
 /* Tilläggsskylt på samma stolpar */
-.vagstatus{position:relative;z-index:1;width:76%;margin:14px auto 0;background:#fff;border:4px solid var(--asfalt);border-radius:12px;padding:14px 18px 10px}.vagstatus>p{margin-top:8px;line-height:1.4}
+.vagstatus{position:relative;z-index:1;width:76%;margin:14px auto 0;background:#fff;border:4px solid var(--asfalt);border-radius:12px;padding:14px 18px 10px}.vagstatus>p{margin-top:8px;line-height:1.4}.snart{border-top:1px solid var(--linje);margin-top:12px;padding-top:10px}.snart p{margin-top:4px;line-height:1.4}
 .lage{display:flex;align-items:center;gap:14px}.lage+.lage{margin-top:12px}.lage strong{font-size:1.2rem;line-height:1.2;display:block}.lage p{line-height:1.4}
 .marke{width:60px;height:60px;flex:none}.marke text{font-family:inherit}
 .vagen{position:relative;background:var(--asfalt);color:#fff}

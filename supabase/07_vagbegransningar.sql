@@ -28,3 +28,10 @@ create policy "ta bort begränsning" on public.vagbegransningar for delete to au
 insert into public.vagbegransningar (begransningar, text, nyhet_id, fran)
   select begransningar, text, nyhet_id, coalesce(uppdaterad, now()) from public.vagstatus
   where cardinality(begransningar) > 0 or text <> '';
+
+-- Planerade begränsningar kan visas för besökare i förväg.
+alter table public.vagbegransningar add column visa_innan boolean not null default false;
+alter policy "besökare läser det som gäller" on public.vagbegransningar
+  using ((fran <= now() or visa_innan) and (till is null or till > now()));
+alter policy "inloggad läser begränsningar" on public.vagbegransningar
+  using (((fran <= now() or visa_innan) and (till is null or till > now())) or (select privat.ar_redaktor()));
