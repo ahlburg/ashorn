@@ -690,13 +690,15 @@
       document.querySelectorAll(`#meny a[href="${lank('/styrelserum')}"], .flikar a[href="${lank('/arenden')}"]`).forEach(a => { $('.antal', a)?.remove(); if (n) ($('i', a) || a).insertAdjacentHTML('beforeend', ` <span class="antal" title="${n} nya ärenden">${n}</span>`); });
     } catch (e) { console.error(e); }
   };
+  /* Medlemmarnas fakturor och uppgifter finns hos Vägfas */
+  const MINA_SIDOR = 'https://app.vagfas.se/';
   const ramen = vag => {
-    const punkter = [['Nyheter', '/nyheter'], ['Dokument', '/dokument'], ['Karta', '/karta'], ['Förtroendevalda', '/fortroendevalda'], ['Anmäl fel', '/anmal-fel'], api.anvandare() ? ['Styrelserum', '/styrelserum'] : ['Logga in (styrelse)', '/logga-in']];
+    const punkter = [['Nyheter', '/nyheter'], ['Dokument', '/dokument'], ['Karta', '/karta'], ['Förtroendevalda', '/fortroendevalda'], ['Anmäl fel', '/anmal-fel'], ['Mina sidor (Vägfas)', MINA_SIDOR], api.anvandare() ? ['Styrelserum', '/styrelserum'] : ['Logga in (styrelse)', '/logga-in']];
     const har = v => vag === v || vag.startsWith(v + '/') || (v === '/styrelserum' && /^\/(styrelserum|nytt|konto|arenden|vagstatus)/.test(vag));
-    $('#meny').innerHTML = punkter.map(([n, v]) => `<a href="${lank(v)}" data-lank${har(v) ? ' aria-current="page"' : ''}${v === '/anmal-fel' ? ' class="varna"' : ''}><i>${window.ikon(v)}</i>${n}</a>`).join('') + (api.anvandare() ? `<button type="button" class="tyst" data-loggaut><i>${window.ikon('ut')}</i>Logga ut</button>` : '');
-    $('#meny').dataset.antal = punkter.length + !!api.anvandare();
+    const ut = v => v === MINA_SIDOR, till = v => ut(v) ? `href="${v}" target="_blank" rel="noopener" title="Öppnas hos Vägfas i en ny flik"` : `href="${lank(v)}" data-lank`;
+    $('#meny').innerHTML = punkter.map(([n, v]) => `<a ${till(v)}${har(v) ? ' aria-current="page"' : ''}${v === '/anmal-fel' ? ' class="varna"' : ''}><i>${window.ikon(ut(v) ? 'konto' : v)}</i><span>${n.replace(/ (\(.+\))/, ' <span class="delrad">$1</span>')}</span></a>`).join('') + (api.anvandare() ? `<button type="button" class="tyst" data-loggaut><i>${window.ikon('ut')}</i>Logga ut</button>` : '');
     $('.namn').href = lank('/');
-    $('#fot').innerHTML = `<div><h2>Åshorns Samfällighetsförening</h2><p>Förvaltar Åshornsvägen, Trosa Tureholm ga:24.</p></div><div><h2>Kontakt</h2><p><a href="mailto:info@ashorn.se">info@ashorn.se</a></p></div><ul>${punkter.map(([n, v]) => `<li><a href="${lank(v)}" data-lank>${n}</a></li>`).join('')}</ul>`;
+    $('#fot').innerHTML = `<div><h2>Åshorns Samfällighetsförening</h2><p>Förvaltar Åshornsvägen, Trosa Tureholm ga:24.</p></div><div><h2>Kontakt</h2><p><a href="mailto:info@ashorn.se">info@ashorn.se</a></p></div><ul>${punkter.map(([n, v]) => `<li><a ${till(v)}>${n}</a></li>`).join('')}</ul>`;
     raknaNya();
   };
   const loggaUt = async () => {
