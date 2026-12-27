@@ -691,7 +691,7 @@
     } catch (e) { console.error(e); }
   };
   const ramen = vag => {
-    const punkter = [['Nyheter', '/nyheter'], ['Dokument', '/dokument'], ['Karta', '/karta'], ['Förtroendevalda', '/fortroendevalda'], ['Anmäl fel', '/anmal-fel'], api.anvandare() ? ['Styrelserum', '/styrelserum'] : ['Logga in', '/logga-in']];
+    const punkter = [['Nyheter', '/nyheter'], ['Dokument', '/dokument'], ['Karta', '/karta'], ['Förtroendevalda', '/fortroendevalda'], ['Anmäl fel', '/anmal-fel'], api.anvandare() ? ['Styrelserum', '/styrelserum'] : ['Logga in (styrelse)', '/logga-in']];
     const har = v => vag === v || vag.startsWith(v + '/') || (v === '/styrelserum' && /^\/(styrelserum|nytt|konto|arenden|vagstatus)/.test(vag));
     $('#meny').innerHTML = punkter.map(([n, v]) => `<a href="${lank(v)}" data-lank${har(v) ? ' aria-current="page"' : ''}${v === '/anmal-fel' ? ' class="varna"' : ''}><i>${window.ikon(v)}</i>${n}</a>`).join('') + (api.anvandare() ? `<button type="button" class="tyst" data-loggaut><i>${window.ikon('ut')}</i>Logga ut</button>` : '');
     $('#meny').dataset.antal = punkter.length + !!api.anvandare();
