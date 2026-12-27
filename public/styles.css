@@ -1,5 +1,9 @@
 @font-face{font-family:Overpass;src:url(fonts/overpass-latin-wght-normal.woff2) format('woff2');font-weight:100 900;font-display:swap}
 @font-face{font-family:Overpass;src:url(fonts/overpass-latin-wght-italic.woff2) format('woff2');font-weight:100 900;font-style:italic;font-display:swap}
+@font-face{font-family:'Tratex Svart';src:url(fonts/tratex-svart.woff2) format('woff2');font-weight:100 900;font-display:swap}
+@font-face{font-family:'Tratex Vit';src:url(fonts/tratex-vit.woff2) format('woff2');font-weight:100 900;font-display:swap}
+@font-face{font-family:'Tratex Posversal';src:url(fonts/tratex-posversal.woff2) format('woff2');font-weight:100 900;font-display:swap}
+@font-face{font-family:'Tratex Negversal';src:url(fonts/tratex-negversal.woff2) format('woff2');font-weight:100 900;font-display:swap}
 /* Färger från svenska vägskyltar: gul = enskild väg, blå = upplysning, röd = förbud, brun = sevärdhet */
 :root{color-scheme:light;--gul:#ffcb05;--asfalt:#2b2d30;--bla:#0b57a4;--rod:#c4161c;--brun:#7a4a24;--himmel:#d3e3ea;--tall:#1f4a3a;--linje:#c9d0d3;--grus:#eef1f2;--mjuk:#51585c}
 *{box-sizing:border-box;min-width:0}
@@ -43,7 +47,7 @@ main:focus{outline:0}
 .tavla{position:relative;padding-bottom:150px}
 .tavla .platta{position:relative;z-index:1;background:var(--gul);border-radius:18px}
 .tavla .ram{border:8px solid var(--rod);border-radius:18px;padding:30px 36px 22px}
-.tavla b{display:block;font-weight:800;font-size:clamp(2rem,5.4vw,4.1rem);line-height:1;letter-spacing:-.02em;margin-bottom:16px}
+.tavla b{display:block;font-weight:800;font-size:clamp(2rem,5vw,4.1rem);line-height:1;letter-spacing:-.02em;margin-bottom:16px}
 .tavla dl{margin:0;font-weight:700;font-size:clamp(1.25rem,2.8vw,2rem);line-height:1.35}
 .tavla dl div{display:flex;justify-content:space-between;gap:20px}.tavla dd{margin:0;font-variant-numeric:tabular-nums}
 .tavla::before,.tavla::after{content:'';position:absolute;top:20px;height:900px;width:14px;background:#8d979c}
@@ -216,3 +220,16 @@ form.panel{display:grid;gap:20px;max-width:760px}
 @media(max-width:350px){.topp nav{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:1080px){.folk{grid-template-columns:repeat(2,minmax(0,1fr))}.ovriga{column-gap:20px}.ovriga .personram{padding-inline:14px}}
 @media(max-width:600px){.folk li::before{display:none}.folk{grid-template-columns:minmax(0,1fr);gap:14px;padding-bottom:0}.folk li{flex-direction:row;gap:12px;text-align:left;padding:14px 12px}.folk .bild{width:96px;margin:0}.folk .kontakt{font-size:.93rem}.folk .kontakt a{gap:6px}}
+
+/* Skyltarna har Tratex, typsnittet på svenska vägmärken. Svart text och vit text har varsin variant,
+   och text i bara stora bokstäver egna. Tecken som saknas tas från Overpass */
+.tavla :is(b,dl),.lage strong,.snart strong,.folk h3,.personram strong,.skylt,.marke text{font-family:'Tratex Svart',Overpass,sans-serif;letter-spacing:0}
+.vagvisare a,.skylt:not(.varning,.regler,.utkast){font-family:'Tratex Vit',Overpass,sans-serif}
+.infoskylt{font-family:'Tratex Negversal',Overpass,sans-serif;letter-spacing:0}.infoskylt.gul{font-family:'Tratex Posversal',Overpass,sans-serif}
+/* Tratex är bredare och sitter lägre i raden än Overpass */
+.vagvisare{width:min(370px,100%)}.vagvisare a{font-size:1.1rem;letter-spacing:-.02em;padding:1px 36px 4px 22px;white-space:nowrap}
+.infoskylt{letter-spacing:-.05em}.infoskylt.gul{letter-spacing:-.02em}.infoskylt span{padding-top:0;padding-bottom:3px}
+.skylt{padding:4px 9px 5px;letter-spacing:-.01em}.vagen .skylt{padding:5px 11px 7px}
+.lage strong{margin-bottom:4px}.folk h3{font-size:1.15rem;margin-bottom:2px}
+@media(max-width:600px){.infoskylt{font-size:clamp(1rem,4.9vw,1.25rem)}.folk h3{font-size:1.08rem}}
+@media(max-width:370px){.tavla b{font-size:1.65rem}.infoskylt{font-size:.95rem}.vagvisare a{font-size:.95rem;padding-left:18px}.vagvisare i{margin-left:8px}}

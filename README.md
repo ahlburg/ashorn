@@ -24,3 +24,5 @@ Formulären skyddas av Cloudflare Turnstile. Den publika nyckeln ligger i `publi
 
 ## Karta
 Vägens linje ligger i `public/karta.js` och kommer från OpenStreetMap, som också levererar kartbilderna. Mötesplatser, trummor och arbeten ligger i tabellen `kartpunkter` och ändras under Styrelserum, Karta. Trummor kan bara läsas av styrelsen. Vägremsan ritas av `public/remsa.js` från samma tabeller.
+
+Skyltarna använder Tratex (© Vägverket 2001), hämtat från Transportstyrelsen. Där anges det som fritt för illustrationer och trycksaker. Övrig text har Overpass.
