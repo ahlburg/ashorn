@@ -239,3 +239,4 @@ form.panel{display:grid;gap:20px;max-width:760px}
 .knapp.pil{display:grid;place-items:center;min-width:44px;padding:0}.knapp.pil .ikon{width:22px;height:22px}.knapp.pil:disabled{opacity:.35;cursor:default}
 .rader .grans{padding:9px 14px 6px;margin-top:-1px;border:0;background:var(--grus);color:var(--mjuk);font-weight:600;font-size:.95rem}
 .sefler{margin-top:18px;font-weight:600}
+.infoskylt[id]{scroll-margin-top:28px;outline:none}
