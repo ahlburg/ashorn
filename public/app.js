@@ -95,7 +95,7 @@
   const bild = p => p.bild ? `<img src="${esc(fil(p.bild))}" alt="${esc(p.namn)}" loading="lazy">` : `<span aria-hidden="true">${esc(initialer(p.namn))}</span>`;
   const styrelsen = folk => `<ul class="folk">${folk.filter(p => p.grupp === 'Styrelse').map(p => `<li class="personram"><div class="bild">${bild(p)}</div><div><h3>${esc(p.namn)}</h3><p class="roll">${esc(p.roll)}</p>${kontakt(p)}</div></li>`).join('')}</ul>`;
   const ovriga = folk => `<div class="ovriga">${GRUPPER.slice(1).map(g => `<div><h2>${g}</h2>${folk.filter(p => p.grupp === g).map(p => `<div class="personram"><strong>${esc(p.namn)}</strong>${kontakt(p)}</div>`).join('')}</div>`).join('')}
-    <div><h2>Snöröjning på egen tomt</h2><div class="personram"><strong>Dandemar Mark &amp; Schakt AB</strong>${kontakt({ telefon: '070-619 43 08' })}</div><p>Ring dem om du vill beställa snöröjning hemma hos dig. Gäller det vår gemensamma väg kontaktar du vägchefen eller styrelsen.</p></div></div>`;
+    <div><h2>Snöröjning på egen tomt</h2><div class="personram vit"><strong>Dandemar Mark &amp; Schakt AB</strong>${kontakt({ telefon: '070-619 43 08' })}</div><p>Ring dem om du vill beställa snöröjning hemma hos dig. Gäller det vår gemensamma väg kontaktar du vägchefen eller styrelsen.</p></div></div>`;
 
   const skog = () => {
     let s = 11; const slump = () => (s = s * 16807 % 2147483647) / 2147483647;
