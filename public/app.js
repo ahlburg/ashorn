@@ -90,12 +90,12 @@
   const skylt = k => `<span class="skylt ${{ 'Viktbegränsning': 'varning', 'Vägarbete': 'varning', 'Regler och ansvar': 'regler', Historia: 'historia' }[k] || ''}">${esc(k)}</span>`;
   const nyhetsrad = p => `<li><time datetime="${esc(p.datum)}">${dag(p.datum)}</time><div><h3><a href="${lank('/nyheter/' + p.slug)}" data-lank>${esc(p.titel)}</a></h3><p>${esc(utdrag(p.innehall))}</p></div><div>${p.publicerad ? skylt(p.kategori) : '<span class="skylt utkast">Utkast</span>'}</div></li>`;
   const filrad = d => `<li><a href="${esc(api.filadress('dokument', d.sokvag))}" target="_blank" rel="noopener"><i>${esc(d.filnamn.split('.').pop().toUpperCase())}</i><b>${esc(d.titel)}</b><span>${dag(d.datum)}${d.storlek ? ', ' + storlek(d.storlek) : ''}</span></a></li>`;
-  const kontakt = p => (p.telefon ? `<a href="${tel(p.telefon)}">${esc(p.telefon)}</a><br>` : '') + (p.epost ? `<a href="mailto:${esc(p.epost)}">${esc(p.epost)}</a>` : '');
+  const kontakt = p => `<div class="kontakt">${p.telefon ? `<a href="${tel(p.telefon)}">${window.ikon('telefon')}<span>${esc(p.telefon)}</span></a>` : ''}${p.epost ? `<a href="mailto:${esc(p.epost)}">${window.ikon('epost')}<span>${esc(p.epost)}</span></a>` : ''}</div>`;
   const initialer = n => n.split(/\s+/).map(d => d[0]).join('').slice(0, 2);
   const bild = p => p.bild ? `<img src="${esc(fil(p.bild))}" alt="${esc(p.namn)}" loading="lazy">` : `<span aria-hidden="true">${esc(initialer(p.namn))}</span>`;
-  const styrelsen = folk => `<ul class="folk">${folk.filter(p => p.grupp === 'Styrelse').map(p => `<li><div class="bild">${bild(p)}</div><h3>${esc(p.namn)}</h3><p class="roll">${esc(p.roll)}</p><p>${kontakt(p)}</p></li>`).join('')}</ul>`;
-  const ovriga = folk => `<div class="ovriga">${GRUPPER.slice(1).map(g => `<div><h2>${g}</h2>${folk.filter(p => p.grupp === g).map(p => `<p><strong>${esc(p.namn)}</strong><br>${kontakt(p)}</p>`).join('')}</div>`).join('')}
-    <div><h2>Snöröjning på egen tomt</h2><p><strong>Dandemar Mark &amp; Schakt AB</strong><br><a href="tel:0706194308">070-619 43 08</a></p><p>Ring dem om du vill beställa snöröjning hemma hos dig. Gäller det vår gemensamma väg kontaktar du vägchefen eller styrelsen.</p></div></div>`;
+  const styrelsen = folk => `<ul class="folk">${folk.filter(p => p.grupp === 'Styrelse').map(p => `<li class="ram"><div class="bild">${bild(p)}</div><div><h3>${esc(p.namn)}</h3><p class="roll">${esc(p.roll)}</p>${kontakt(p)}</div></li>`).join('')}</ul>`;
+  const ovriga = folk => `<div class="ovriga">${GRUPPER.slice(1).map(g => `<div><h2>${g}</h2>${folk.filter(p => p.grupp === g).map(p => `<div class="ram"><strong>${esc(p.namn)}</strong>${kontakt(p)}</div>`).join('')}</div>`).join('')}
+    <div><h2>Snöröjning på egen tomt</h2><div class="ram"><strong>Dandemar Mark &amp; Schakt AB</strong>${kontakt({ telefon: '070-619 43 08' })}</div><p>Ring dem om du vill beställa snöröjning hemma hos dig. Gäller det vår gemensamma väg kontaktar du vägchefen eller styrelsen.</p></div></div>`;
 
   const skog = () => {
     let s = 11; const slump = () => (s = s * 16807 % 2147483647) / 2147483647;
