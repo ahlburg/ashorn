@@ -24,13 +24,16 @@ main:focus{outline:0}
 .namn{display:inline-flex;align-items:center;gap:10px;color:inherit;text-decoration:none;font-weight:800;font-size:1.12rem;padding-block:8px}
 /* Huvudmenyn: blå servicemärken med texten under */
 .ikon{width:1.25em;height:1.25em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.topp nav{display:flex;flex-wrap:wrap;gap:6px 22px}
+/* Lika breda platser ger samma avstånd mellan märkena oavsett textens längd */
+.topp nav{display:grid;grid-auto-flow:column;grid-auto-columns:102px;align-items:start}
 .topp nav :is(a,button){display:grid;justify-items:center;align-content:start;gap:5px;font:inherit;font-weight:600;font-size:.94rem;line-height:1.2;color:inherit;text-decoration:none;white-space:nowrap;background:none;border:0;border-bottom:4px solid transparent;padding:4px 0 3px;cursor:pointer}
 .topp nav i{position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:7px;background:var(--bla);color:#fff;font-style:normal;transition:transform .15s}.topp nav .ikon{width:27px;height:27px}
 .topp nav .varna i{background:var(--gul);color:var(--asfalt);box-shadow:inset 0 0 0 3px var(--rod)}.topp nav .varna .ikon{width:24px;height:24px;margin-top:-2px}
 .topp nav .tyst i{background:var(--grus);color:var(--asfalt)}
 .topp nav :is(a,button):hover i{transform:translateY(-3px)}.topp nav a[aria-current]{border-color:var(--gul)}
-.topp nav a>span{text-align:center}@media(max-width:1180px){.topp nav .delrad{display:block}}
+.topp nav a>span{text-align:center}.topp nav .delrad{display:block}
+@media(max-width:1180px){.topp nav{width:100%;grid-auto-columns:minmax(0,1fr)}}
+@media(max-width:820px){.topp nav{grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr));row-gap:8px}}
 .topp nav .antal{position:absolute;top:-7px;right:-9px;box-shadow:0 0 0 2px #fff}
 
 /* Startbilden: avståndstavlan vid vägkanten */
@@ -165,7 +168,7 @@ form.panel{display:grid;gap:20px;max-width:760px}
 }
 @media(max-width:600px){
  .del{padding-block:52px}
- .topp nav{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:8px 10px;width:100%}.topp nav :is(a,button){font-size:.84rem}
+ .topp nav :is(a,button){font-size:.84rem}
  .tavla .ram{padding:18px 18px 10px}
  .vagstatus{width:100%;padding:12px 14px 8px}.lage strong{font-size:1.1rem}
  .splash{width:100px;height:100px;margin-block:-20px 4px}.splash b{font-size:1rem}.vagen a{gap:14px}
@@ -181,4 +184,4 @@ form.panel{display:grid;gap:20px;max-width:760px}
 .nyckel i{width:22px;height:16px;border:1px solid #7d8589;display:inline-block}.remsval{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:14px 28px;margin-bottom:20px}.remsval p{max-width:60ch}.bara-utskrift{display:none}
 @media screen and (max-width:860px){.remsa .liggande{display:none}.remsa .staende{display:block;max-width:360px;margin-inline:auto}.remsinfo{position:sticky;bottom:0;min-height:0;max-height:45vh;overflow:auto;padding:14px 16px;box-shadow:0 -2px 12px #0003}}
 @media print{.remsa .val .ring{stroke:transparent!important}.har-remsa .sidhuvud,.har-remsa .flikar,.har-remsa .remsinfo,.har-remsa .remsval{display:none}.har-remsa .bara-utskrift{display:block}.har-remsa *{print-color-adjust:exact;-webkit-print-color-adjust:exact}.har-remsa{padding:0!important}.bara-utskrift ul{columns:2;column-gap:32px;margin:0;padding-left:18px;font-size:.9rem}.bara-utskrift h2{font-size:1.1rem;margin:20px 0 6px}}
-@media(max-width:350px){.topp nav{grid-template-columns:repeat(3,auto)}.topp nav :is(a,button){white-space:normal;text-align:center}}
+@media(max-width:350px){.topp nav{grid-template-columns:repeat(3,minmax(0,1fr))}}
