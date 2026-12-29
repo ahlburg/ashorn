@@ -2,6 +2,7 @@
   const $ = (s, r = document) => r.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const KATEGORIER = ['Information', 'Viktbegränsning', 'Vägarbete', 'Årsmöte', 'Regler och ansvar', 'Historia'];
+  const ZOOMTIPS = '<p class="zoomtips">Zooma genom att nypa på styrplattan, eller håll ned Ctrl och rulla med musen.</p>';
   const DOK_START = 5; /* så många dokument visas på startsidan */
   const DOKTYPER = ['Årsmöte', 'Stadgar', 'Blanketter', 'Ekonomi', 'Karta och väg', 'Övrigt'];
   const GRUPPER = ['Styrelse', 'Valberedning', 'Revisorer'];
@@ -282,7 +283,7 @@
       const alla = [...(await api.lista('kartpunkter')).filter(aktuell).map(p => ({ ...p, nyhet: nyheter.find(n => n.arbete_id === p.id) })), ...await risktraden()], T = window.KARTA.TYPER, typer = Object.keys(T).filter(t => alla.some(p => p.typ === t)), arbeten = alla.filter(p => p.typ === 'arbete');
       return ['Karta', `<div class="bredd" style="padding-bottom:88px"><div class="sidhuvud rubrik"><h1>Karta över vägen</h1>${api.anvandare() ? `<a class="knapp gul" href="${lank('/styrelserum-karta')}" data-lank>Ändra kartan</a>` : ''}</div>
         ${kartfilter(alla)}
-        <div class="karta" id="karta"></div>${skickforklaring(alla)}${arbeten.length ? `<div class="arkiv"><h2>Vägarbeten</h2><ul class="nyheter">${arbeten.map(p => `<li><time>${esc(period(p))}</time><div><h3><a href="${lank('/karta/' + p.id)}" data-lank>${esc(p.namn || 'Vägarbete')}</a></h3><p>${esc([window.KARTA.lage([p.lat, p.lon]), p.beskrivning].filter(Boolean).join('. '))}</p>${p.nyhet ? `<p><a href="${lank('/nyheter/' + p.nyhet.slug)}" data-lank>Läs nyheten</a></p>` : ''}</div><div>${skylt('Vägarbete')}</div></li>`).join('')}</ul></div>` : ''}</div>`,
+        <div class="karta" id="karta"></div>${ZOOMTIPS}${skickforklaring(alla)}${arbeten.length ? `<div class="arkiv"><h2>Vägarbeten</h2><ul class="nyheter">${arbeten.map(p => `<li><time>${esc(period(p))}</time><div><h3><a href="${lank('/karta/' + p.id)}" data-lank>${esc(p.namn || 'Vägarbete')}</a></h3><p>${esc([window.KARTA.lage([p.lat, p.lon]), p.beskrivning].filter(Boolean).join('. '))}</p>${p.nyhet ? `<p><a href="${lank('/nyheter/' + p.nyhet.slug)}" data-lank>Läs nyheten</a></p>` : ''}</div><div>${skylt('Vägarbete')}</div></li>`).join('')}</ul></div>` : ''}</div>`,
         () => medKarta('#karta', k => {
           const lager = {}; let malet = null;
           typer.forEach(t => { lager[t] = window.L.layerGroup(alla.filter(p => p.typ === t).flatMap(p => { const r = ritaPunkt(p); if (p.id === fokus) malet = [p, r.at(-1)]; return r; })); if (fokus && malet?.[0].typ === t) { dolda.delete(t); $(`.kartval [value=${t}]`).checked = true; } if (!dolda.has(t)) lager[t].addTo(k); });
@@ -293,7 +294,7 @@
     },
     '/styrelserum-karta': () => admin('Karta', async () => {
       const alla = [...await api.lista('kartpunkter'), ...await risktraden()], T = window.KARTA.TYPER;
-      return [`<p style="max-width:70ch;margin-bottom:16px">Klicka på kartan för att lägga till en plats, eller på en befintlig för att ändra den. Står du vid vägen kan du använda telefonens position.</p><div class="knappar" style="margin-bottom:12px"><button class="knapp gul" id="harjag">Lägg till där jag står</button><span class="hjalp" id="posinfo" role="status"></span></div>${kartfilter(alla)}<div class="karta" id="karta"></div>${skickforklaring(alla)}<div id="kform"></div>
+      return [`<p style="max-width:70ch;margin-bottom:16px">Klicka på kartan för att lägga till en plats, eller på en befintlig för att ändra den. Står du vid vägen kan du använda telefonens position.</p><div class="knappar" style="margin-bottom:12px"><button class="knapp gul" id="harjag">Lägg till där jag står</button><span class="hjalp" id="posinfo" role="status"></span></div>${kartfilter(alla)}<div class="karta" id="karta"></div>${ZOOMTIPS}${skickforklaring(alla)}<div id="kform"></div>
         <ul class="rader">${alla.map(p => `<li data-typ="${p.typ}"${dolda.has(p.typ) ? ' hidden' : ''}><div class="kartrad">${kartikon(p.typ, p.skick)}<div><strong>${esc(p.namn || T[p.typ][0])}</strong><small>${esc([window.KARTA.lage([p.lat, p.lon]), p.typ === 'arbete' ? period(p) + (aktuell(p) ? '' : ', avslutat och dolt för besökare') : '', ...punkttext(p)].filter(Boolean).join(', '))}</small></div></div><div class="knappar"><button class="knapp liten" data-andra="${esc(p.id)}">Ändra</button>${bortknapp(p.id)}</div></li>`).join('') || '<li>Inga platser än.</li>'}</ul>`, () => {
         bortknappar(async id => { const p = alla.find(x => x.id === id), inre = intern(p.typ); await api.taBort(inre ? 'risktrad' : 'kartpunkter', id); if (inre && p.bilder.length) await api.taBortFil('risktrad', p.bilder).catch(e => console.error(e)); besked('Platsen är borttagen från kartan.'); });
         let lager = null, k = null, valjer = null, utkast = null, senast = 'mote';

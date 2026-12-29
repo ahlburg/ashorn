@@ -42,6 +42,35 @@
     document.head.append(l, s);
   });
   const ikon = (typ, skick) => window.L.divIcon({ html: `<svg viewBox="0 0 30 30" aria-hidden="true">${bild(typ, skick)}</svg>`, className: 'nal', iconSize: [30, 30], iconAnchor: [15, 15], popupAnchor: [0, -14] });
+  /* Nyp på styrplattan zoomar kartan i stället för hela sidan. Webbläsarna skickar det som rullning med Ctrl,
+     utom Safari på Mac som har egna händelser. Vanlig rullning lämnas i fred så att sidan går att bläddra förbi kartan.
+     Själva zoomningen görs som i Leaflets eget nyp för pekskärm (version 1.9.4) */
+  const nypzoom = (L, k) => {
+    const ruta = k.getContainer();
+    let start = null, mal, punkt, bild = 0, slut = 0;
+    const mitt = z => k.unproject(k.project(punkt.plats, z).subtract(punkt.px.subtract(k.getSize().divideBy(2))), z);
+    const borja = e => { if (start !== null) return; k._stop(); start = mal = k.getZoom(); const px = k.mouseEventToContainerPoint(e); punkt = { px, plats: k.containerPointToLatLng(px) }; k._moveStart(true, false); };
+    const flytta = z => { mal = Math.max(k.getMinZoom(), Math.min(k.getMaxZoom(), z)); cancelAnimationFrame(bild); bild = requestAnimationFrame(() => { if (start !== null && ruta.isConnected) k._move(mitt(mal), mal, { pinch: true, round: false }); }); };
+    /* Kartbilden är skarp bara på hela steg, så den landar på närmaste steg åt det håll man nöp */
+    const klar = () => {
+      clearTimeout(slut); if (start === null) return;
+      cancelAnimationFrame(bild); const d = mal - start, z = Math.abs(d) < .15 ? Math.round(start) : d > 0 ? Math.ceil(mal - .15) : Math.floor(mal + .15); start = null;
+      if (!ruta.isConnected) return;
+      if (k.options.zoomAnimation) k._animateZoom(mitt(z), z, true, k.options.zoomSnap); else k._resetView(mitt(z), z);
+    };
+    ruta.addEventListener('wheel', e => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault(); borja(e);
+      const d = e.deltaY * (e.deltaMode ? 20 : 1); flytta(mal - Math.max(-40, Math.min(40, d)) * .015);
+      clearTimeout(slut); slut = setTimeout(klar, 180);
+    }, { passive: false });
+    if (!('ontouchstart' in window)) {
+      let bas = 0;
+      ruta.addEventListener('gesturestart', e => { e.preventDefault(); borja(e); bas = mal; });
+      ruta.addEventListener('gesturechange', e => { e.preventDefault(); if (start !== null) flytta(bas + Math.log2(e.scale)); });
+      ruta.addEventListener('gestureend', e => { e.preventDefault(); klar(); });
+    }
+  };
   const skapa = async ruta => {
     const L = await ladda(); if (!ruta.isConnected) return null;
     const k = L.map(ruta, { scrollWheelZoom: false, maxBounds: [[58.7, 17.2], [59.1, 17.8]], minZoom: 11 });
@@ -49,7 +78,7 @@
     k.attributionControl.setPrefix(false);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMaps bidragsgivare</a>' }).addTo(k);
     L.polyline(VAG, { color: '#2b2d30', weight: 9, interactive: false }).addTo(k); L.polyline(VAG, { color: '#ffcb05', weight: 5, interactive: false }).addTo(k);
-    k.fitBounds(L.latLngBounds(VAG), { padding: [24, 24] });
+    k.fitBounds(L.latLngBounds(VAG), { padding: [24, 24] }); nypzoom(L, k);
     return k;
   };
   window.KARTA = { TYPER, INTERNA, STYRELSENS, SKICK, bild, skapa, ikon, lage, stracka, avstand, langsVagen, LANGD: LANGD.at(-1) };
